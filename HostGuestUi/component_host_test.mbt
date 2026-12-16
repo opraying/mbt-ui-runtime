@@ -2,7 +2,7 @@
 /// Fake kit registry: each instance is a kernel vstack anchor; slotted
 /// children land under the anchor and the slot name is recorded.
 struct FakeKit {
-  ui : @UiGuest.HostGuestUi[Int32]
+  ui : @HostGuestUi.HostGuestUi[Int32]
   ids : Map[Int32, String]
   log : Array[String]
   events : Array[@ui_core_guest.GuestEvent]
@@ -93,7 +93,7 @@ impl @ui_core_guest.ComponentHost for FakeKit with fn drain_events(self) {
 ///|
 test "component-name tags route through the ComponentHost hook" {
   let mock = @HostTesting.MockNativeHost::new()
-  let ui = @UiGuest.HostGuestUi::new(
+  let ui = @HostGuestUi.HostGuestUi::new(
     @UiHost.UiHostSession::new(mock.host_ops()),
   )
   let kit = { ui, ids: {}, log: [], events: [], args: [], }
@@ -116,7 +116,7 @@ test "component-name tags route through the ComponentHost hook" {
     "slot title", "prop Dialog open", "cmd Dialog close", "destroy Dialog",
   ])
   // Without a component host, component tags are an explicit unsupported op.
-  let bare = @UiGuest.HostGuestUi::new(
+  let bare = @HostGuestUi.HostGuestUi::new(
     @UiHost.UiHostSession::new(mock.host_ops()),
   )
   let b : &@ui_core_guest.GuestUi = bare
@@ -138,7 +138,7 @@ test "component-name tags route through the ComponentHost hook" {
 ///|
 test "ComponentHost::command receives typed args unchanged (Bytes intact)" {
   let mock = @HostTesting.MockNativeHost::new()
-  let ui = @UiGuest.HostGuestUi::new(
+  let ui = @HostGuestUi.HostGuestUi::new(
     @UiHost.UiHostSession::new(mock.host_ops()),
   )
   let kit = { ui, ids: {}, log: [], events: [], args: [], }
@@ -171,7 +171,7 @@ test "ComponentHost::command receives typed args unchanged (Bytes intact)" {
 
 ///|
 priv struct SlotTrackHost {
-  ui : @UiGuest.HostGuestUi[Int32]
+  ui : @HostGuestUi.HostGuestUi[Int32]
   comps : Set[Int32]
   ops : Array[String]
 }
@@ -256,7 +256,7 @@ impl @ui_core_guest.ComponentHost for SlotTrackHost with fn drain_events(_self) 
 test "HostGuestUi syncs dynamic slot re-projection and child detach/destroy with ComponentHost::remove" {
   let mock = @HostTesting.MockNativeHost::new()
   let session = @UiHost.UiHostSession::new(mock.host_ops())
-  let ui = @UiGuest.HostGuestUi::new(session)
+  let ui = @HostGuestUi.HostGuestUi::new(session)
   let track : SlotTrackHost = { ui, comps: Set([]), ops: [], }
   ui.set_component_host(track)
   let g : &@ui_core_guest.GuestUi = ui

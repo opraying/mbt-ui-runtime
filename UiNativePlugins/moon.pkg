@@ -24,7 +24,7 @@ import {
   "opraying/ui-core/UiHostCore",
   "opraying/ui-core/UiCanvas",
   "opraying/ui-core/UiGuest" @ui_core_guest,
-  "opraying/ui-runtime/UiGuest",
+  "opraying/ui-runtime/HostGuestUi",
   "opraying/ui-runtime/HostTesting",
   "opraying/ui-kit/UiKitSpec",
   "opraying/ui-runtime/UiKitGuest",

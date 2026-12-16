@@ -6,7 +6,7 @@
 
 ## Packages
 
-- `HostDriverCore`, `UiHost`, `UiGuest`, `HostTesting`, `HostSsr`: Retained host session, driver contracts, guest host adapter, and headless mock/SSR hosts.
+- `HostDriverCore`, `UiHost`, `HostGuestUi`, `HostTesting`, `HostSsr`: Retained host session, driver contracts, guest host adapter, and headless mock/SSR hosts.
 - `UiNative`, `UiNativeReconciler`, `UiKitHost`, `UiKitGuest`, `UiNativePlugins`, `UiNativeTesting`, `UiNativeSsr`, `UiNativeCaps`: Declarative component DSL, LIS reconciler, plugin orchestration, and craft audit testing.
 
 ## Common Usage Patterns

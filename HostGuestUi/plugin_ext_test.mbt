@@ -50,7 +50,7 @@ test "one HostCustomViewSpec + register_op_namespace works identically in native
   )
 
   // 2) Engine GuestUi mode over the exact same UiHostSession plugin
-  let ui = @UiGuest.HostGuestUi::new(session)
+  let ui = @HostGuestUi.HostGuestUi::new(session)
   let guest_id = @ui_core_guest.GuestUi::create(ui, "ui:custom:probe").unwrap()
   @ui_core_guest.GuestUi::listen(ui, guest_id, true).unwrap()
   @ui_core_guest.GuestUi::set_prop(ui, guest_id, "batch", Bytes(payload)).unwrap()

@@ -1,6 +1,6 @@
 # opraying/ui-runtime
 
-Portable, zero-OS-FFI UI runtime (`supported_targets = "native+js"`) combining the target-neutral retained host engine (`UiHost`, `HostDriverCore`, `UiGuest`, `HostTesting`, `HostSsr`) and the declarative UI runtime (`UiNative`, `UiNativeReconciler`, `UiKitHost`, `UiKitGuest`, `UiNativePlugins`, `UiNativeTesting`, `UiNativeSsr`, `UiNativeCaps`).
+Portable, zero-OS-FFI UI runtime (`supported_targets = "native+js"`) combining the target-neutral retained host engine (`UiHost`, `HostDriverCore`, `HostGuestUi`, `HostTesting`, `HostSsr`) and the declarative UI runtime (`UiNative`, `UiNativeReconciler`, `UiKitHost`, `UiKitGuest`, `UiNativePlugins`, `UiNativeTesting`, `UiNativeSsr`, `UiNativeCaps`).
 
 - **Supported targets**: `native+js` (zero platform FFI)
 
@@ -10,7 +10,7 @@ Portable, zero-OS-FFI UI runtime (`supported_targets = "native+js"`) combining t
 | --- | --- |
 | `opraying/ui-runtime/HostDriverCore` | `HostOps`, `HostMotionOps`, `DesignHub`, `PresentationHost` driver contracts |
 | `opraying/ui-runtime/UiHost` | Target-neutral retained UI session, Taffy + Fabric layout/style resolution, and canvas/plugin registry |
-| `opraying/ui-runtime/UiGuest` | `HostGuestUi` implementation over `opraying/ui-core/UiGuest` |
+| `opraying/ui-runtime/HostGuestUi` | `HostGuestUi` implementation over `opraying/ui-core/UiGuest` |
 | `opraying/ui-runtime/HostTesting` | Headless `MockNativeHost` driver & testing harness |
 | `opraying/ui-runtime/HostSsr` | Pure server-side HTML/CSS snapshot renderer for `UiHostSession` |
 | `opraying/ui-runtime/UiNative` | Portable semantic DSL (`vstack`, `hstack`, `zstack`, `label`, `button`, router, animations, gestures, `UiKitComponents` re-exports) |

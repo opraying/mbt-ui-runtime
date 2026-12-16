@@ -12,7 +12,7 @@ pub fn[Node] KitComponentHost::new(
 }
 
 ///|
-/// Options for installing `UiKitHostRegistry` onto a `@UiGuest.HostGuestUi`.
+/// Options for installing `UiKitHostRegistry` onto a `@HostGuestUi.HostGuestUi`.
 pub(all) struct GuestKitOptions {
   kit_env : @UiKitAuthoring.KitEnv?
   custom_handlers : Array[(String, @UiKitHost.KitComponentHandler)]
@@ -29,7 +29,7 @@ pub fn GuestKitOptions::new(
 ///|
 /// Create the kit host for `ui`'s session; component-name tags (`Button`,
 /// `acme:Counter`, …) route through it.
-pub fn[Node] install(ui : @UiGuest.HostGuestUi[Node]) -> KitComponentHost[Node] {
+pub fn[Node] install(ui : @HostGuestUi.HostGuestUi[Node]) -> KitComponentHost[Node] {
   let host = KitComponentHost::new(ui.session())
   ui.set_component_host(host)
   host
@@ -39,7 +39,7 @@ pub fn[Node] install(ui : @UiGuest.HostGuestUi[Node]) -> KitComponentHost[Node] 
 /// Create and configure the kit host with custom `KitEnv` and custom
 /// `KitComponentHandler`s, failing cleanly if any handler tag is invalid.
 pub fn[Node] try_install_with_options(
-  ui : @UiGuest.HostGuestUi[Node],
+  ui : @HostGuestUi.HostGuestUi[Node],
   options : GuestKitOptions,
 ) -> Result[KitComponentHost[Node], @UiKitAuthoring.RegisterError] {
   let host = KitComponentHost::new(ui.session())
@@ -76,7 +76,7 @@ fn register_error_message(err : @UiKitAuthoring.RegisterError) -> String {
 /// Create and configure the kit host with custom `KitEnv` (including shared
 /// `<ns>:<Name>` `ComponentDef` entries) and custom `KitComponentHandler`s.
 pub fn[Node] install_with_options(
-  ui : @UiGuest.HostGuestUi[Node],
+  ui : @HostGuestUi.HostGuestUi[Node],
   options : GuestKitOptions,
 ) -> KitComponentHost[Node] {
   let host = KitComponentHost::new(ui.session())
@@ -102,7 +102,7 @@ pub fn[Node] install_with_options(
 ///|
 /// `GuestSession::boot(components=...)` installer: route component-name tags
 /// through ui-native's registry; the returned closure disposes it.
-pub fn[Node] components(ui : @UiGuest.HostGuestUi[Node]) -> () -> Unit {
+pub fn[Node] components(ui : @HostGuestUi.HostGuestUi[Node]) -> () -> Unit {
   let host = install(ui)
   fn() { host.dispose() }
 }
@@ -111,7 +111,7 @@ pub fn[Node] components(ui : @UiGuest.HostGuestUi[Node]) -> () -> Unit {
 /// Parametric `GuestSession::boot(components=...)` installer using `options`.
 pub fn[Node] components_with(
   options : GuestKitOptions,
-) -> (@UiGuest.HostGuestUi[Node]) -> () -> Unit {
+) -> (@HostGuestUi.HostGuestUi[Node]) -> () -> Unit {
   fn(ui) {
     let host = install_with_options(ui, options)
     fn() { host.dispose() }
@@ -123,7 +123,7 @@ pub fn[Node] components_with(
 /// custom handler registration fails.
 pub fn[Node] try_components_with(
   options : GuestKitOptions,
-) -> (@UiGuest.HostGuestUi[Node]) -> Result[
+) -> (@HostGuestUi.HostGuestUi[Node]) -> Result[
   () -> Unit,
   @UiKitAuthoring.RegisterError,
 ] {

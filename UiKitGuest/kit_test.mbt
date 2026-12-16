@@ -4,7 +4,7 @@ test "bare-name components mount through GuestUi onto the shared kernel" {
     viewport_w=480.0,
     viewport_h=320.0,
   )
-  let ui = @UiGuest.HostGuestUi::new(
+  let ui = @HostGuestUi.HostGuestUi::new(
     @UiHost.UiHostSession::new(mock.host_ops()),
   )
   let kit = @UiKitGuest.install(ui)
@@ -50,7 +50,7 @@ test "kit command passes scalars as strings and rejects bytes" {
     viewport_w=480.0,
     viewport_h=320.0,
   )
-  let ui = @UiGuest.HostGuestUi::new(
+  let ui = @HostGuestUi.HostGuestUi::new(
     @UiHost.UiHostSession::new(mock.host_ops()),
   )
   let kit = @UiKitGuest.install(ui)
@@ -114,7 +114,7 @@ test "install_with_options and components_with mount KitEnv custom tag and pass 
     viewport_w=480.0,
     viewport_h=320.0,
   )
-  let ui = @UiGuest.HostGuestUi::new(
+  let ui = @HostGuestUi.HostGuestUi::new(
     @UiHost.UiHostSession::new(mock.host_ops()),
   )
   let dispose = @UiKitGuest.components_with(opts)(ui)

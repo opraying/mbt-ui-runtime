@@ -1,10 +1,10 @@
 ///|
-fn mount() -> (@HostTesting.MockNativeHost, @UiGuest.HostGuestUi[Int32]) {
+fn mount() -> (@HostTesting.MockNativeHost, @HostGuestUi.HostGuestUi[Int32]) {
   let mock = @HostTesting.MockNativeHost::new(
     viewport_w=320.0,
     viewport_h=200.0,
   )
-  let ui = @UiGuest.HostGuestUi::new(
+  let ui = @HostGuestUi.HostGuestUi::new(
     @UiHost.UiHostSession::new(mock.host_ops()),
   )
   (mock, ui)

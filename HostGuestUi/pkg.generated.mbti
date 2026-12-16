@@ -1,8 +1,9 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "opraying/ui-runtime/UiGuest"
+package "opraying/ui-runtime/HostGuestUi"
 
 import {
   "opraying/host-value/HostValue",
+  "opraying/ui-core/UiGuest",
   "opraying/ui-runtime/UiHost",
 }
 
@@ -18,8 +19,8 @@ pub struct HostGuestUi[Node] {
 pub fn[Node] HostGuestUi::detach_events(Self[Node]) -> Unit
 pub fn[Node] HostGuestUi::new(@UiHost.UiHostSession[Node]) -> Self[Node]
 pub fn[Node] HostGuestUi::session(Self[Node]) -> @UiHost.UiHostSession[Node]
-pub fn[Node] HostGuestUi::set_component_host(Self[Node], &@opraying/ui-core/UiGuest.ComponentHost) -> Unit
-pub impl[Node] @opraying/ui-core/UiGuest.GuestUi for HostGuestUi[Node]
+pub fn[Node] HostGuestUi::set_component_host(Self[Node], &@UiGuest.ComponentHost) -> Unit
+pub impl[Node] @UiGuest.GuestUi for HostGuestUi[Node]
 
 // Type aliases
 

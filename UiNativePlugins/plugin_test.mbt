@@ -1289,7 +1289,7 @@ test "community PluginSpec FeaturePlugin with ComponentDef + ui:custom:canvas re
   assert_eq(resize_log, ["320,180"])
 
   // Mode 1/2: GuestKitOptions mounts the same ComponentDef from bundle
-  let guest_ui = @UiGuest.HostGuestUi::new(sess_ref.val.unwrap())
+  let guest_ui = @HostGuestUi.HostGuestUi::new(sess_ref.val.unwrap())
   let guest_opts = bundle
     .guest_kit_options(sess_ref.val.unwrap(), strict=false)
     .unwrap()
