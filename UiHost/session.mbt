@@ -47,6 +47,9 @@ pub struct HostNode[Node] {
   mut resolved_layout : @Taffy.LayoutStyle?
   mut committed_visuals : @FabricStyle.NodeVisuals?
   priv mut active_keyframe_anim : String?
+  priv mut last_synced_keyframe : String?
+  priv mut last_keyframe_w : Double
+  priv mut last_keyframe_h : Double
   mut last_node_inherited : @FabricStyle.InheritedContext?
   mut last_child_inherited : @FabricStyle.InheritedContext?
   mut last_pos_mask : UInt32
@@ -591,6 +594,9 @@ fn[Node] UiHostSession::new_internal(
     resolved_layout: None,
     committed_visuals: None,
     active_keyframe_anim: None,
+    last_synced_keyframe: None,
+    last_keyframe_w: 0.0,
+    last_keyframe_h: 0.0,
     last_node_inherited: None,
     last_child_inherited: None,
     last_pos_mask: 0U,
@@ -2428,6 +2434,9 @@ pub fn[Node] UiHostSession::create_host_node(
     resolved_layout: None,
     committed_visuals: None,
     active_keyframe_anim: None,
+    last_synced_keyframe: None,
+    last_keyframe_w: 0.0,
+    last_keyframe_h: 0.0,
     last_node_inherited: None,
     last_child_inherited: None,
     last_pos_mask: 0U,
@@ -4618,6 +4627,9 @@ fn[Node] UiHostSession::teardown_os_views_hidden(
     live.last_popover_size = None
     live.committed_visuals = None
     live.active_keyframe_anim = None
+    live.last_synced_keyframe = None
+    live.last_keyframe_w = 0.0
+    live.last_keyframe_h = 0.0
     live.z_order_dirty = false
     live.has_custom_z_order = false
     live.native_child_order.clear()

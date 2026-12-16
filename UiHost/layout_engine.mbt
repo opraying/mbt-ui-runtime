@@ -258,6 +258,16 @@ fn[Node] apply_node_frame(
       }
     _ => ()
   }
+  match (host.motion, live.active_keyframe_anim) {
+    (Some(m), Some(anim)) if live.last_synced_keyframe == Some(anim) &&
+      (sw > 0.0 || sh > 0.0) &&
+      (sw != live.last_keyframe_w || sh != live.last_keyframe_h) => {
+      live.last_keyframe_w = sw
+      live.last_keyframe_h = sh
+      (m.sync_keyframe_animation)(live.node, Some(anim))
+    }
+    _ => ()
+  }
 }
 
 ///|

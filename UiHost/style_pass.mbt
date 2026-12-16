@@ -764,7 +764,25 @@ fn[Node] finalize_pending_visuals(
         for item in pending_kf {
           let (live, anim_opt) = item
           if !live.disposed {
-            (m.sync_keyframe_animation)(live.node, anim_opt)
+            match anim_opt {
+              None => {
+                live.last_synced_keyframe = None
+                live.last_keyframe_w = 0.0
+                live.last_keyframe_h = 0.0
+                (m.sync_keyframe_animation)(live.node, None)
+              }
+              Some(_) => {
+                live.last_synced_keyframe = anim_opt
+                match live.last_frame {
+                  Some(lf) => {
+                    live.last_keyframe_w = lf.w
+                    live.last_keyframe_h = lf.h
+                  }
+                  None => ()
+                }
+                (m.sync_keyframe_animation)(live.node, anim_opt)
+              }
+            }
           }
         }
       None => ()
@@ -1495,6 +1513,11 @@ fn[Node] resolve_single_styled_node(
     }
     if live.active_keyframe_anim != desired_kf {
       live.active_keyframe_anim = desired_kf
+      if desired_kf is None {
+        live.last_synced_keyframe = None
+        live.last_keyframe_w = 0.0
+        live.last_keyframe_h = 0.0
+      }
       style_state.pending_motion_keyframes.push((live, desired_kf))
     }
   }

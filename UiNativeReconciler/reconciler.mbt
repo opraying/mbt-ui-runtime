@@ -1752,7 +1752,9 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
       _ => ()
     }
     flushing.val = true
-    while true {
+    let mut passes = 0
+    while passes < 32 {
+      passes += 1
       needs_reflush.val = false
       dirty.val = false
       patches_dirty.val = false
@@ -1769,6 +1771,7 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
             Some(lt) => {
               lt.reconcile(spec)
               if !effective_auto_flush {
+                patches_dirty.val = false
                 ignore(lt.flush_patches())
               }
             }
@@ -1781,6 +1784,10 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
                 auto_flush=effective_auto_flush,
               )
               live_tree_ref.val = Some(lt)
+              if !effective_auto_flush {
+                patches_dirty.val = false
+                ignore(lt.flush_patches())
+              }
               if !deferred_layout_reports.is_empty() {
                 let pending = deferred_layout_reports.copy()
                 deferred_layout_reports.clear()
@@ -1877,8 +1884,11 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
           return
         }
         patches_dirty.val = true
-        if flushing.val || in_send_depth.val > 0 {
+        if in_send_depth.val > 0 {
           needs_reflush.val = true
+          return
+        }
+        if flushing.val {
           return
         }
         match effective_schedule_flush {
