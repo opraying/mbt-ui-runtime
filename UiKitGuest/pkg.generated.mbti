@@ -1,0 +1,44 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "opraying/ui-runtime/UiKitGuest"
+
+import {
+  "opraying/host-value/HostValue",
+  "opraying/ui-kit/UiKitAuthoring",
+  "opraying/ui-runtime/UiHost",
+  "opraying/ui-runtime/UiKitHost",
+}
+
+// Values
+pub fn[Node] components(@opraying/ui-runtime/UiGuest.HostGuestUi[Node]) -> () -> Unit
+
+pub fn[Node] components_with(GuestKitOptions) -> (@opraying/ui-runtime/UiGuest.HostGuestUi[Node]) -> () -> Unit
+
+pub fn[Node] install(@opraying/ui-runtime/UiGuest.HostGuestUi[Node]) -> KitComponentHost[Node]
+
+pub fn[Node] install_with_options(@opraying/ui-runtime/UiGuest.HostGuestUi[Node], GuestKitOptions) -> KitComponentHost[Node]
+
+pub fn supported_tags() -> Array[String]
+
+pub fn[Node] try_components_with(GuestKitOptions) -> (@opraying/ui-runtime/UiGuest.HostGuestUi[Node]) -> Result[() -> Unit, @UiKitAuthoring.RegisterError]
+
+pub fn[Node] try_install_with_options(@opraying/ui-runtime/UiGuest.HostGuestUi[Node], GuestKitOptions) -> Result[KitComponentHost[Node], @UiKitAuthoring.RegisterError]
+
+// Errors
+
+// Types and methods
+pub(all) struct GuestKitOptions {
+  kit_env : @UiKitAuthoring.KitEnv?
+  custom_handlers : Array[(String, @UiKitHost.KitComponentHandler)]
+}
+pub fn GuestKitOptions::new(kit_env? : @UiKitAuthoring.KitEnv, custom_handlers? : Array[(String, @UiKitHost.KitComponentHandler)]) -> Self
+
+pub struct KitComponentHost[Node] {
+  registry : @UiKitHost.UiKitHostRegistry[Node]
+}
+pub fn[Node] KitComponentHost::dispose(Self[Node]) -> Unit
+pub fn[Node] KitComponentHost::new(@UiHost.UiHostSession[Node]) -> Self[Node]
+pub impl[Node] @opraying/ui-core/UiGuest.ComponentHost for KitComponentHost[Node]
+
+// Type aliases
+
+// Traits
