@@ -9,6 +9,7 @@ import {
   "opraying/ui-core/UiHostCore",
   "opraying/ui-kit/UiKitAuthoring",
   "opraying/ui-kit/UiKitSkinCore",
+  "opraying/ui-kit/UiKitSpec",
   "opraying/ui-runtime/UiHost",
   "opraying/ui-runtime/UiKitGuest",
   "opraying/ui-runtime/UiKitHost",
@@ -37,6 +38,7 @@ pub struct PluginBundle[Node] {
 pub fn[Node] PluginBundle::add(Self[Node], @PluginSpec.FeaturePlugin[Node]) -> Result[Unit, PluginError]
 pub fn[Node] PluginBundle::build_kit_env(Self[Node], @UiHost.UiHostSession[Node], skin? : @UiKitSkinCore.Skin, strict? : Bool, dark? : Bool, window_active? : Bool) -> Result[@UiKitAuthoring.KitEnv, PluginError]
 pub fn[Node] PluginBundle::cap_namespaces(Self[Node]) -> Array[String]
+pub fn[Node] PluginBundle::component_specs(Self[Node]) -> Array[@UiKitSpec.ComponentSpec]
 pub fn[Node, T] PluginBundle::extensions(Self[Node], @CapMount.ExtensionTag[T]) -> Array[T]
 pub fn[Node] PluginBundle::guest_kit_options(Self[Node], @UiHost.UiHostSession[Node], skin? : @UiKitSkinCore.Skin, strict? : Bool) -> Result[@UiKitGuest.GuestKitOptions, PluginError]
 pub fn[Node] PluginBundle::install_caps(Self[Node], @CapSession.CapSession, replace? : Bool, skip_existing? : Bool) -> Result[Unit, PluginError]
@@ -47,9 +49,12 @@ pub fn[Node] PluginBundle::napi_addons(Self[Node]) -> Array[@PluginSpec.NapiAddo
 pub fn[Node] PluginBundle::native_view_names(Self[Node]) -> Array[String]
 pub fn[Node] PluginBundle::new() -> Self[Node]
 pub fn[Node] PluginBundle::plugin_names(Self[Node]) -> Array[String]
+pub fn[Node] PluginBundle::to_agent_skill_md(Self[Node], title? : String) -> String
 pub fn[Node] PluginBundle::to_host_caps_dts(Self[Node], header? : String) -> String
 pub fn[Node] PluginBundle::to_mbt_js_facades(Self[Node], zero_copy_input_bytes? : Bool) -> Array[(String, String)]
 pub fn[Node] PluginBundle::to_mbt_native_facades(Self[Node]) -> Array[(String, String)]
+pub fn[Node] PluginBundle::to_ts_effect_ui(Self[Node], vocabulary_name? : String) -> String
+pub fn[Node] PluginBundle::to_ts_jsx_ui(Self[Node], jsx_import_from? : String, tree_import_from? : String) -> String
 
 #derive(Eq, @debug.Debug)
 pub(all) enum PluginError {

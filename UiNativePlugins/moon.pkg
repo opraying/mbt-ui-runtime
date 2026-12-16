@@ -8,7 +8,9 @@ import {
   "opraying/ui-core/UiHostCore",
   "opraying/ui-runtime/UiHost",
   "opraying/ui-kit/UiKitAuthoring",
+  "opraying/ui-kit/UiKitCodegen",
   "opraying/ui-kit/UiKitSkinCore",
+  "opraying/ui-kit/UiKitSpec",
   "opraying/ui-runtime/UiKitGuest",
   "opraying/ui-runtime/UiKitHost",
 }

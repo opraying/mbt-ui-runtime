@@ -549,6 +549,68 @@ pub fn[Node] PluginBundle::to_mbt_native_facades(
 }
 
 ///|
+/// Collect all `ComponentSpec` definitions contributed by plugin `kit_defs`
+/// installers in registration order without instantiating OS hosts.
+pub fn[Node] PluginBundle::component_specs(
+  self : PluginBundle[Node],
+) -> Array[@UiKitSpec.ComponentSpec] {
+  let reg = @UiKitAuthoring.ComponentRegistry::new()
+  for p in self.plugins {
+    for installer in p.kit_defs {
+      ignore(installer(reg))
+    }
+  }
+  reg.specs()
+}
+
+///|
+/// Generate TypeScript JSX component wrappers for all plugin `kit_defs` specs.
+pub fn[Node] PluginBundle::to_ts_jsx_ui(
+  self : PluginBundle[Node],
+  jsx_import_from? : String,
+  tree_import_from? : String,
+) -> String {
+  @UiKitCodegen.generate_ts_jsx_ui_for_specs(
+    self.component_specs(),
+    jsx_import_from?,
+    tree_import_from?,
+  )
+}
+
+///|
+/// Generate a typed `effect/ui` `View.Vocabulary` module for all plugin `kit_defs` specs.
+pub fn[Node] PluginBundle::to_ts_effect_ui(
+  self : PluginBundle[Node],
+  vocabulary_name? : String,
+) -> String {
+  let name = match vocabulary_name {
+    Some(n) => n
+    None =>
+      if self.plugins.length() == 1 {
+        self.plugins[0].name
+      } else {
+        "plugins"
+      }
+  }
+  @UiKitCodegen.generate_ts_effect_ui_for_specs(
+    self.component_specs(),
+    vocabulary_name=name,
+  )
+}
+
+///|
+/// Generate a Markdown component & action skill index for all plugin `kit_defs` specs.
+pub fn[Node] PluginBundle::to_agent_skill_md(
+  self : PluginBundle[Node],
+  title? : String,
+) -> String {
+  @UiKitCodegen.generate_agent_skill_md_for_specs(
+    self.component_specs(),
+    title?,
+  )
+}
+
+///|
 /// Attach a shared `KitEnvRef` provider to `comp` via `kit_env_share` without
 /// altering `comp`'s `(Props, Model, Msg, R)` signature.
 fn[Props, Model, Msg, R] attach_kit_env_ref(

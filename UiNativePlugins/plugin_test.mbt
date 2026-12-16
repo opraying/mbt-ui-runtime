@@ -1306,3 +1306,75 @@ test "community PluginSpec FeaturePlugin with ComponentDef + ui:custom:canvas re
   }
   root.dispose()
 }
+
+///|
+test "PluginBundle symmetrical codegen emits TS/JSX, effect/ui, skill md, host-caps.d.ts and mounts GuestUi" {
+  let badge_spec : @UiKitSpec.ComponentSpec = {
+    name: "demo::Badge",
+    js_name: "demo:Badge",
+    meta: @UiKitSpec.ComponentMeta::new(role="status"),
+    layer: Core,
+    slots: [],
+    props: [@UiKitSpec.PropSpec::value("text", ty=Text)],
+    events: [],
+    actions: [],
+  }
+  let badge_def = @UiKitAuthoring.define_bag_component(badge_spec, fn(c) {
+    @Ui.ViewBuilder::make("ui:label")
+    .prop_str("testid", "demo-badge-label")
+    .prop_str("text", c.str("text", default="ready"))
+    .to_node()
+  })
+  let cap_table : @CapTable.CapTable[Unit] = @CapTable.CapTable::new("demo.badge", [
+    @CapTable.OpSpec::new("ping", args=[], ret=Str, fn(_, _) { Ok(@HostValue.HostRet::Str("pong")) }),
+  ])
+  let plugin : @PluginSpec.FeaturePlugin[Int32] = @PluginSpec.FeaturePlugin::new(
+    name="demo-badge",
+    version="0.1.0",
+    caps=[@CapMount.CapMount::new(cap_table, make_host=fn() { () }).def()],
+    kit_defs=[fn(reg) { reg.add(badge_def) }],
+  )
+  let bundle : @UiNativePlugins.PluginBundle[Int32] = @UiNativePlugins.PluginBundle::new()
+  assert_true(bundle.add(plugin) is Ok(_))
+
+  let specs = bundle.component_specs()
+  assert_eq(specs.length(), 1)
+  assert_eq(specs[0].js_name, "demo:Badge")
+
+  let jsx = bundle.to_ts_jsx_ui(
+    jsx_import_from="verx/jsx/ui-host",
+    tree_import_from="verx/jsx/ui-tree",
+  )
+  assert_true(jsx.contains("from \"verx/jsx/ui-host\""))
+  assert_true(jsx.contains("export function DemoBadge(props: DemoBadgeProps): UiNode"))
+  assert_true(jsx.contains("createElement(\"demo:Badge\")"))
+
+  let eff = bundle.to_ts_effect_ui()
+  assert_true(eff.contains("export const name = \"demo-badge\";"))
+  assert_true(eff.contains("DemoBadge: \"demo:Badge\""))
+
+  let md = bundle.to_agent_skill_md(title="`demo-badge` Skill")
+  assert_true(md.contains("# `demo-badge` Skill"))
+  assert_true(md.contains("## `demo:Badge` (`demo::Badge`)"))
+
+  let dts = bundle.to_host_caps_dts()
+  assert_true(dts.contains("export declare namespace demo__badge {"))
+  assert_true(dts.contains("function ping(): string;"))
+
+  let mock = @HostTesting.MockNativeHost::new(viewport_w=320.0, viewport_h=120.0)
+  let sess = @UiHost.UiHostSession::new(mock.host_ops())
+  let guest_ui = @HostGuestUi.HostGuestUi::new(sess)
+  let guest_opts = bundle.guest_kit_options(sess, strict=false).unwrap()
+  let host_comp = @UiKitGuest.try_install_with_options(guest_ui, guest_opts).unwrap()
+  let g : &@ui_core_guest.GuestUi = guest_ui
+  let comp_id = g.create("demo:Badge").unwrap()
+  g.set_prop(comp_id, "text", Str("live")).unwrap()
+  g.insert_before(g.root(), comp_id, None).unwrap()
+  g.flush()
+  let lbl = mock.node_by_testid("demo-badge-label").unwrap()
+  match mock.prop_of(lbl, "text") {
+    Some(Text(s)) => assert_eq(s, "live")
+    _ => fail("expected live badge text on MockNativeHost")
+  }
+  host_comp.dispose()
+}
