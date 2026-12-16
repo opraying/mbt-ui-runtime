@@ -15,7 +15,7 @@ Portable, zero-OS-FFI UI runtime (`supported_targets = "native+js"`) combining t
 | `opraying/ui-runtime/HostSsr` | Pure server-side HTML/CSS snapshot renderer for `UiHostSession` |
 | `opraying/ui-runtime/UiNative` | Portable semantic DSL (`vstack`, `hstack`, `zstack`, `label`, `button`, router, animations, gestures, `UiKitComponents` re-exports) |
 | `opraying/ui-runtime/UiNativeReconciler` | Keyed LIS tree reconciler (`mount_root`, `mount_into_session`, `MountedNativeRoot`) |
-| `opraying/ui-runtime/UiKitHost`, `UiKitGuest` | Zero-VM hosted component registry (`74` specs + custom plugins) and guest `ComponentHost` adapter |
+| `opraying/ui-runtime/UiKitHost`, `UiKitGuest` | Zero-VM hosted component registry (`69` specs + custom plugins) and guest `ComponentHost` adapter |
 | `opraying/ui-runtime/UiNativePlugins` | Multi-window fail-fast `PluginBundle` & `try_prepare_mount` over `opraying/caps-ui/PluginSpec` |
 | `opraying/ui-runtime/UiNativeTesting` | Headless `mount_root`, `TestDevice`, and `assert_ui_craft` |
 | `opraying/ui-runtime/UiNativeSsr`, `UiNativeCaps` | Portable SSR adapter and `@CapSession` capability helpers |
