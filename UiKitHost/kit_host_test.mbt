@@ -11,6 +11,12 @@ test "UiKitHostRegistry mounts Button and Switch onto UiHostSession and emits ev
   assert_true(
     reg.create("NonExistent") is Err(@UiKitHost.KitHostError::UnknownTag(_)),
   )
+  // A plugin tag whose FeaturePlugin is not installed says how to fix it.
+  guard reg.create("charts:BarChart")
+    is Err(@UiKitHost.KitHostError::UnknownTag(msg)) else {
+    fail("charts:BarChart without charts_plugin() must be unknown")
+  }
+  assert_true(msg.contains("charts_plugin()"), msg~)
 
   let btn_id = reg.create("Button").unwrap()
   assert_true(reg.is_component(btn_id))

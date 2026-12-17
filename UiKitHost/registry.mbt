@@ -426,7 +426,15 @@ pub fn[Node] UiKitHostRegistry::create(
         if tag.has_prefix("kit:") {
           "unknown component: \{tag} (the kit: wire prefix is retired; use the bare name)"
         } else {
-          "unknown component: \{tag}"
+          match tag.find(":") {
+            // A plugin tag: the app has not installed the FeaturePlugin that
+            // provides it (e.g. `charts:BarChart` needs `charts_plugin()`).
+            Some(i) => {
+              let ns = tag.unsafe_substring(start=0, end=i)
+              "unknown component: \{tag} (no installed plugin provides it; add the \{ns} FeaturePlugin, e.g. \{ns}_plugin(), to the app's PluginBundle)"
+            }
+            None => "unknown component: \{tag}"
+          }
         },
       ),
     )
