@@ -2498,7 +2498,7 @@ pub fn[Node] UiHostSession::create_host_node(
             match spec.attach {
               Some(attach_fn) =>
                 attach_fn(live.node, fn(ev) {
-                  self.emit_node_event(live.id, ev)
+                  self.emit_custom_view_event(live.id, ev)
                 })
               None => ()
             }
@@ -4142,6 +4142,48 @@ pub fn[Node] UiHostSession::run_host_effect_on_live(
 }
 
 ///|
+/// The emitter a custom view's `HostCustomViewSpec.attach` receives: forwards
+/// `ev` to the node's listeners and global sinks, except the reserved
+/// `setSize` request (`HostEvent::intrinsic_size_changed()`), which
+/// re-measures the view instead (`invalidate_intrinsic_size`).
+fn[Node] UiHostSession::emit_custom_view_event(
+  self : UiHostSession[Node],
+  id : Int32,
+  ev : @UiHostCore.HostEvent,
+) -> Unit {
+  if ev.is_intrinsic_size_changed() {
+    self.invalidate_intrinsic_size(id)
+  } else {
+    self.emit_node_event(id, ev)
+  }
+}
+
+///|
+/// The native component `setSize` contract: node `id`'s intrinsic size
+/// changed, so drop its cached leaf measurements, re-run `measure_leaf` and
+/// relayout. Inside a batch the enclosing `end_batch` commits it; otherwise
+/// it flushes now. Custom views normally reach this by emitting
+/// `HostEvent::intrinsic_size_changed()` through their `attach` emitter.
+pub fn[Node] UiHostSession::invalidate_intrinsic_size(
+  self : UiHostSession[Node],
+  id : Int32,
+) -> Unit {
+  if self.disposed.val {
+    return
+  }
+  guard self.get_node(id) is Some(live) && !live.disposed else { return }
+  match self.layout_driver {
+    Some(d) =>
+      (d.mark_prop_dirty)(live, @UiHostCore.custom_view_intrinsic_size_changed)
+    None => ()
+  }
+  if self.batch_depth > 0 {
+    return
+  }
+  self.flush()
+}
+
+///|
 /// Register a `HostCustomViewSpec[Node]` for `"ui:custom:<name>"` on this session.
 pub fn[Node] UiHostSession::define_view(
   self : UiHostSession[Node],
@@ -4699,7 +4741,9 @@ fn[Node] UiHostSession::materialize_single_view(
         Some(spec) =>
           match spec.attach {
             Some(attach_fn) =>
-              attach_fn(live.node, fn(ev) { self.emit_node_event(live.id, ev) })
+              attach_fn(live.node, fn(ev) {
+                self.emit_custom_view_event(live.id, ev)
+              })
             None => ()
           }
         None => ()
