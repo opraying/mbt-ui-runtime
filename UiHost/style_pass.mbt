@@ -645,6 +645,7 @@ priv struct StyleState[Node] {
   mut patches_applied : Int32
   mut pending_tx_anim : @UiHostCore.AnimTransition?
   mut active_pan_id : Int32?
+  mut suppress_transitions : Bool
 }
 
 ///|
@@ -684,6 +685,7 @@ fn[Node] StyleState::new(
     patches_applied: 0,
     pending_tx_anim: None,
     active_pan_id: None,
+    suppress_transitions: false,
   }
 }
 
@@ -1404,7 +1406,7 @@ fn[Node] resolve_single_styled_node(
       let target_vis = resolved_visuals
       let (vp, vc) = @FabricStyle.diff_visuals(prev_visuals, target_vis)
       let tr = match prev_visuals {
-        Some(_) if vc =>
+        Some(_) if vc && !style_state.suppress_transitions =>
           resolve_effective_visual_transition(
             live.props,
             target_vis,
@@ -1418,7 +1420,7 @@ fn[Node] resolve_single_styled_node(
     }
     None => {
       let target_vis = match prev_visuals {
-        Some(_) =>
+        Some(_) if !style_state.suppress_transitions =>
           match
             resolve_effective_visual_transition(
               live.props,
@@ -1461,13 +1463,15 @@ fn[Node] resolve_single_styled_node(
               }
             _ => resolved_visuals
           }
-        None => resolved_visuals
+        _ => resolved_visuals
       }
       let eff = style_state.transitions.sync_target(
         live.id,
         prev_visuals,
         target_vis,
-        reduce_motion=style_state.reduce_motion || pan_tracking,
+        reduce_motion=style_state.reduce_motion ||
+          pan_tracking ||
+          style_state.suppress_transitions,
       )
       let eff_final = match style_state.animated_overrides.get(live.id) {
         Some(ov) => apply_animated_overrides(eff, ov)
@@ -1983,6 +1987,7 @@ fn[Node] run_style_pass(
     !style_state.full_dirty &&
     !root_live.descendant_style_dirty &&
     !root_live.children_pos_dirty {
+    style_state.suppress_transitions = false
     return false
   }
   let force_full = style_state.full_dirty
@@ -2008,7 +2013,7 @@ fn[Node] run_style_pass(
   }
   let focus_within_ids : Map[Int32, Bool] = Map([])
   collect_focus_within_from_active(active_focused, focus_within_ids)
-  resolve_style_subtree(
+  let changed = resolve_style_subtree(
     host,
     style_state,
     style_state.engine,
@@ -2022,6 +2027,8 @@ fn[Node] run_style_pass(
     force_full,
     root_pos_dirty,
   )
+  style_state.suppress_transitions = false
+  changed
 }
 
 ///|
@@ -2147,7 +2154,12 @@ fn[Node] make_fabric_style_driver(
     mark_dirty: fn() { style_state.dirty = true },
     is_dirty: fn() { style_state.dirty },
     style_epoch: fn() { style_state.style_epoch },
-    set_dark: fn(v) { style_state.dark = v },
+    set_dark: fn(v) {
+      if style_state.dark != v {
+        style_state.dark = v
+        style_state.suppress_transitions = true
+      }
+    },
     set_window_active: fn(v) { style_state.window_active = v },
     set_reduce_motion: fn(v) { style_state.reduce_motion = v },
     set_rtl: fn(v) { style_state.rtl = v },

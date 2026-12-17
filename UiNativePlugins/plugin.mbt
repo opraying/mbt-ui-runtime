@@ -679,6 +679,8 @@ pub fn[H, Props, Model, Msg, R] PreparedMount::finalize_kit_env(
   dark~ : Bool = false,
   window_active~ : Bool = true,
 ) -> Result[Unit, PluginError] {
+  session.set_dark_mode(dark)
+  session.set_window_active(window_active)
   match self.bundle {
     None => Ok(())
     Some(pb) =>
