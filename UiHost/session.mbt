@@ -1912,7 +1912,10 @@ fn[Node] UiHostSession::ensure_node_listener(
                   Some((phase, g)) => emit_pan_phase(phase, g)
                   None => ()
                 }
-              None => ()
+              // No pan recognizer: forward the raw pointer event to
+              // the node's listeners / global sinks (the contract
+              // `create_custom_view` documents), instead of dropping it.
+              None => emit_to(live, PointerDown(x, y, t))
             }
           }
         PointerMove(x, y, t) =>
@@ -1923,7 +1926,7 @@ fn[Node] UiHostSession::ensure_node_listener(
                   Some((phase, g)) => emit_pan_phase(phase, g)
                   None => ()
                 }
-              None => ()
+              None => emit_to(live, PointerMove(x, y, t))
             }
           }
         PointerUp(x, y, t) =>
@@ -1933,7 +1936,7 @@ fn[Node] UiHostSession::ensure_node_listener(
                 Some((phase, g)) => emit_pan_phase(phase, g)
                 None => ()
               }
-            None => ()
+            None => emit_to(live, PointerUp(x, y, t))
           }
         PointerCancel => {
           let was_pressed = live.pressed
