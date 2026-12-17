@@ -67,6 +67,12 @@ impl @ui_core_guest.ComponentHost for FakeKit with fn command(
   name,
   arg,
 ) {
+  if id == @HostGuestUi.COMPONENT_CATALOG_TARGET {
+    self.log.push("catalog \{name}")
+    return Ok(
+      Str("[{\"js_name\":\"Dialog\"},{\"js_name\":\"charts:BarChart\"}]"),
+    )
+  }
   self.log.push("cmd \{self.ids[id]} \{name}")
   self.args.push(arg)
   match (name, arg) {
@@ -107,13 +113,20 @@ test "component-name tags route through the ComponentHost hook" {
   g.insert_before(dlg, title, None).unwrap()
   g.set_prop(dlg, "open", Bool(true)).unwrap()
   assert_eq(g.command("close", Some(dlg), "").unwrap(), "ok")
+  // A targetless catalog query reaches the component host (installed plugins
+  // included), not the session's host effects.
+  assert_eq(
+    g.command("component_specs", None, "").unwrap(),
+    "[{\"js_name\":\"Dialog\"},{\"js_name\":\"charts:BarChart\"}]",
+  )
   let evs = g.drain_events()
   assert_true(evs == [{ node: dlg, name: "open_change", args: [Bool(true)], }])
   g.flush()
   assert_true(mock.node_by_testid("dlg-title") is Some(_))
   g.destroy(dlg).unwrap()
   assert_eq(kit.log, [
-    "slot title", "prop Dialog open", "cmd Dialog close", "destroy Dialog",
+    "slot title", "prop Dialog open", "cmd Dialog close", "catalog component_specs",
+    "destroy Dialog",
   ])
   // Without a component host, component tags are an explicit unsupported op.
   let bare = @HostGuestUi.HostGuestUi::new(

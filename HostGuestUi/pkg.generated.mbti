@@ -8,6 +8,7 @@ import {
 }
 
 // Values
+pub const COMPONENT_CATALOG_TARGET : Int32 = -1
 
 // Errors
 

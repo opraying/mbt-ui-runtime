@@ -357,8 +357,29 @@ pub impl[Node] @ui_core_guest.GuestUi for HostGuestUi[Node] with fn command(
       }
       Ok(self.session.run_host_effect(name, target_id=id, arg))
     }
-    None => Ok(self.session.run_host_effect(name, arg))
+    None => {
+      // Catalog queries have no target node: the component host answers them
+      // (`component_specs`: core specs + every installed plugin component).
+      if is_component_catalog_query(name) && self.components is Some(c) {
+        return c
+          .command(COMPONENT_CATALOG_TARGET, name, Str(arg))
+          .bind(fn(r) { @ui_core_guest.ret_to_string(name, r) })
+      }
+      Ok(self.session.run_host_effect(name, arg))
+    }
   }
+}
+
+///|
+/// Target id passed to `ComponentHost::command` for a catalog query, which
+/// is not about any node (`UiKitHostRegistry` answers `component_specs`
+/// before looking a node up).
+pub const COMPONENT_CATALOG_TARGET : Int32 = -1
+
+///|
+/// Host-wide component queries a guest sends without a target node.
+fn is_component_catalog_query(name : String) -> Bool {
+  name == "component_specs"
 }
 
 ///|
