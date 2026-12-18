@@ -41,6 +41,7 @@ priv struct SsrNode {
 }
 
 ///|
+
 ///|
 /// SSR diagnostics collected during the build (e.g. unknown semantic
 /// HTML tags that were dropped). `UiNativeSsr` merges these into its
@@ -51,6 +52,7 @@ pub fn SsrSurface::failures(
   self.failures
 }
 
+///|
 fn new_ssr_node(kind : @UiHostCore.NativeKind) -> SsrNode {
   {
     kind,
@@ -406,11 +408,13 @@ fn SsrSurface::set_prop(
             match @UiHostCore.sanitize_semantic_html_tag(raw) {
               Some(tag) => node.html_tag = Some(tag)
               None =>
-                self.failures.push((
-                  "/",
-                  "unknown_html_tag",
-                  "Unknown semantic HTML tag '\{raw}' dropped (element falls back to its default tag)",
-                ))
+                self.failures.push(
+                  (
+                    "/",
+                    "unknown_html_tag",
+                    "Unknown semantic HTML tag '\{raw}' dropped (element falls back to its default tag)",
+                  ),
+                )
             }
           _ => ()
         }
@@ -490,7 +494,28 @@ fn SsrSurface::set_prop(
                 attr_name == "role" ||
                 attr_name.has_prefix("aria-") => node.remove_attr(attr_name)
               Some(v) =>
-                if attr_name == "class" {
+                if attr_name == "style" {
+                  // Inline style string: parse declarations into the
+                  // styles map so it merges with host-op styles and is
+                  // emitted once (write_common_attrs also writes any
+                  // raw attrs, which would duplicate the attribute).
+                  for decl in v.split(";") {
+                    let d = decl.trim().to_owned()
+                    if !d.is_empty() {
+                      let parts : Array[StringView] = []
+                      for part in d.split(":") {
+                        parts.push(part)
+                      }
+                      if parts.length() >= 2 {
+                        let prop = parts[0].trim().to_owned()
+                        let val = parts[1].trim().to_owned()
+                        if !prop.is_empty() && !val.is_empty() {
+                          node.set_style(prop, val)
+                        }
+                      }
+                    }
+                  }
+                } else if attr_name == "class" {
                   for tok in v.split(" ") {
                     let s = tok.to_owned()
                     if !s.is_empty() && !node.user_classes.contains(s) {
@@ -724,6 +749,7 @@ fn SsrSurface::render_children_html(
 }
 
 ///|
+
 ///|
 fn SsrSurface::render_node_content(
   self : SsrSurface,
@@ -736,6 +762,7 @@ fn SsrSurface::render_node_content(
   }
 }
 
+///|
 fn SsrSurface::render_node_html(
   self : SsrSurface,
   id : Int32,

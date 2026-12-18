@@ -256,7 +256,11 @@ test "HostSsr raw_html, heading text+children, attr class merge" {
   let (ssr, session) = @HostSsr.mount_session()
 
   let lbl = session.create_node(Label)
-  session.set_raw_prop(lbl, "__mbt_raw_html", Str("<svg><circle r=\"4\"/></svg>"))
+  session.set_raw_prop(
+    lbl,
+    "__mbt_raw_html",
+    Str("<svg><circle r=\"4\"/></svg>"),
+  )
   session.set_prop(lbl, Text("ignored"))
 
   let h = session.create_node(Heading(2))
@@ -306,5 +310,19 @@ test "HostSsr reports unknown semantic html tags as failures" {
   assert_true(failures.any(fn(f) { f.1 == "unknown_html_tag" }))
   let html = ssr.to_html()
   assert_true(html.contains("<small"))
+  session.dispose()
+}
+
+///|
+test "HostSsr inline style attr is parsed into the style attribute" {
+  let (ssr, session) = @HostSsr.mount_session()
+  let el = session.create_node(Label)
+  session.set_raw_prop(el, "attr:style", Str("color: #123456; --x: 1"))
+  session.set_prop(el, Text("styled"))
+  session.insert_before(0, el)
+  session.flush()
+  let html = ssr.to_html()
+  assert_true(html.contains("style=\"color:#123456;--x:1\""))
+  assert_eq(html.split("style=").collect().length(), 2)
   session.dispose()
 }
