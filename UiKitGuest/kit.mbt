@@ -29,7 +29,9 @@ pub fn GuestKitOptions::new(
 ///|
 /// Create the kit host for `ui`'s session; component-name tags (`Button`,
 /// `acme:Counter`, …) route through it.
-pub fn[Node] install(ui : @HostGuestUi.HostGuestUi[Node]) -> KitComponentHost[Node] {
+pub fn[Node] install(
+  ui : @HostGuestUi.HostGuestUi[Node],
+) -> KitComponentHost[Node] {
   let host = KitComponentHost::new(ui.session())
   ui.set_component_host(host)
   host

@@ -23,6 +23,7 @@ priv struct SsrNode {
   mut step_val : Double
   mut anchor_width : Double
   mut html_tag : String?
+  mut raw_html : String?
   mut indeterminate : Bool
   mut testid : String
   mut tooltip : String
@@ -40,6 +41,16 @@ priv struct SsrNode {
 }
 
 ///|
+///|
+/// SSR diagnostics collected during the build (e.g. unknown semantic
+/// HTML tags that were dropped). `UiNativeSsr` merges these into its
+/// result's `failures` list.
+pub fn SsrSurface::failures(
+  self : SsrSurface,
+) -> Array[(String, String, String)] {
+  self.failures
+}
+
 fn new_ssr_node(kind : @UiHostCore.NativeKind) -> SsrNode {
   {
     kind,
@@ -65,6 +76,7 @@ fn new_ssr_node(kind : @UiHostCore.NativeKind) -> SsrNode {
     step_val: 0.0,
     anchor_width: 0.0,
     html_tag: None,
+    raw_html: None,
     indeterminate: false,
     testid: "",
     tooltip: "",
@@ -118,6 +130,7 @@ pub struct SsrSurface {
   priv mut title_val : String
   priv mut dark_val : Bool
   priv design_val : @TailwindTokens.DesignSystemSpec?
+  priv failures : Array[(String, String, String)]
 }
 
 ///|
@@ -135,9 +148,13 @@ pub fn SsrSurface::new(
     title_val: "",
     dark_val: dark,
     design_val: design,
+    failures: [],
   }
   ssr.custom_views["canvas"] = @UiHostCore.HostCustomViewSpec::make(create=fn() {
     ssr.create_node(Custom("canvas"))
+  })
+  ssr.custom_views["gpu"] = @UiHostCore.HostCustomViewSpec::make(create=fn() {
+    ssr.create_node(Custom("gpu"))
   })
   ssr.custom_views["text_area"] = @UiHostCore.HostCustomViewSpec::make(
     create=fn() { ssr.create_node(Custom("text_area")) },
@@ -363,7 +380,6 @@ fn SsrSurface::set_prop(
     }
     ClassName(cls) => {
       node.class_raw = cls
-      node.user_classes.clear()
       let seen : Map[String, Bool] = Map([])
       for tok in cls.split(" ") {
         let s = tok.to_owned()
@@ -387,7 +403,34 @@ fn SsrSurface::set_prop(
       } else if ck == "__html_tag" {
         match cv {
           Str(raw) =>
-            node.html_tag = @UiHostCore.sanitize_semantic_html_tag(raw)
+            match @UiHostCore.sanitize_semantic_html_tag(raw) {
+              Some(tag) => node.html_tag = Some(tag)
+              None =>
+                self.failures.push((
+                  "/",
+                  "unknown_html_tag",
+                  "Unknown semantic HTML tag '\{raw}' dropped (element falls back to its default tag)",
+                ))
+            }
+          _ => ()
+        }
+      } else if ck == "class" {
+        // `attr("class", ...)` (e.g. `ViewBuilder::class_name`) must land
+        // in the same user-class list as the `class` prop, otherwise the
+        // class is silently dropped (map_custom_html_attr excludes it).
+        match cv {
+          Str(raw) =>
+            for tok in raw.split(" ") {
+              let s = tok.to_owned()
+              if !s.is_empty() && !node.user_classes.contains(s) {
+                node.user_classes.push(s)
+              }
+            }
+          _ => ()
+        }
+      } else if ck == "__mbt_raw_html" {
+        match cv {
+          Str(raw) => node.raw_html = Some(raw)
           _ => ()
         }
       } else if ck == "cursor" {
@@ -446,7 +489,17 @@ fn SsrSurface::set_prop(
                 attr_name == "formaction" ||
                 attr_name == "role" ||
                 attr_name.has_prefix("aria-") => node.remove_attr(attr_name)
-              Some(v) => node.set_attr(attr_name, v)
+              Some(v) =>
+                if attr_name == "class" {
+                  for tok in v.split(" ") {
+                    let s = tok.to_owned()
+                    if !s.is_empty() && !node.user_classes.contains(s) {
+                      node.user_classes.push(s)
+                    }
+                  }
+                } else {
+                  node.set_attr(attr_name, v)
+                }
               None => node.remove_attr(attr_name)
             }
             if attr_name == "data-state" {
@@ -527,16 +580,11 @@ pub fn mount_session(
 
 ///|
 fn write_html_escaped(buf : StringBuilder, s : String) -> Unit {
-  for ch in s {
-    match ch {
-      '&' => buf.write_string("&amp;")
-      '<' => buf.write_string("&lt;")
-      '>' => buf.write_string("&gt;")
-      '"' => buf.write_string("&quot;")
-      '\'' => buf.write_string("&#39;")
-      _ => buf.write_char(ch)
-    }
-  }
+  // Canonical implementation lives in `UiHostCore` (shared with `UiHtml`):
+  // `quote=true` keeps this host's always-escape-quotes semantics;
+  // apostrophes are intentionally no longer escaped (safe unescaped in
+  // both text and double-quoted attribute values).
+  @UiHostCore.write_html_escaped(buf, s, quote=true)
 }
 
 ///|
@@ -676,6 +724,18 @@ fn SsrSurface::render_children_html(
 }
 
 ///|
+///|
+fn SsrSurface::render_node_content(
+  self : SsrSurface,
+  node : SsrNode,
+  buf : StringBuilder,
+) -> Unit {
+  match node.raw_html {
+    Some(raw) => buf.write_string(raw)
+    None => self.render_children_html(node.children, buf)
+  }
+}
+
 fn SsrSurface::render_node_html(
   self : SsrSurface,
   id : Int32,
@@ -688,7 +748,7 @@ fn SsrSurface::render_node_html(
       buf.write_string("<\{tag}")
       write_common_attrs(buf, node, append_class_list(["uin-vstack"], node))
       buf.write_char('>')
-      self.render_children_html(node.children, buf)
+      self.render_node_content(node, buf)
       buf.write_string("</\{tag}>")
     }
     HStack => {
@@ -696,7 +756,7 @@ fn SsrSurface::render_node_html(
       buf.write_string("<\{tag}")
       write_common_attrs(buf, node, append_class_list(["uin-hstack"], node))
       buf.write_char('>')
-      self.render_children_html(node.children, buf)
+      self.render_node_content(node, buf)
       buf.write_string("</\{tag}>")
     }
     ZStack => {
@@ -704,7 +764,7 @@ fn SsrSurface::render_node_html(
       buf.write_string("<\{tag}")
       write_common_attrs(buf, node, append_class_list(["uin-zstack"], node))
       buf.write_char('>')
-      self.render_children_html(node.children, buf)
+      self.render_node_content(node, buf)
       buf.write_string("</\{tag}>")
     }
     Grid => {
@@ -717,7 +777,7 @@ fn SsrSurface::render_node_html(
         extra_style="display:grid",
       )
       buf.write_char('>')
-      self.render_children_html(node.children, buf)
+      self.render_node_content(node, buf)
       buf.write_string("</\{tag}>")
     }
     Scroll => {
@@ -730,7 +790,7 @@ fn SsrSurface::render_node_html(
       buf.write_string("<\{tag}")
       write_common_attrs(buf, node, append_class_list(base, node))
       buf.write_char('>')
-      self.render_children_html(node.children, buf)
+      self.render_node_content(node, buf)
       buf.write_string("</\{tag}>")
     }
     Spacer => {
@@ -798,7 +858,7 @@ fn SsrSurface::render_node_html(
         buf.write_string(" hidden")
       }
       buf.write_char('>')
-      self.render_children_html(node.children, buf)
+      self.render_node_content(node, buf)
       buf.write_string("</div></div>")
     }
     Label => {
@@ -806,11 +866,16 @@ fn SsrSurface::render_node_html(
       buf.write_string("<\{tag}")
       write_common_attrs(buf, node, append_class_list(["uin-label"], node))
       buf.write_char('>')
-      if !node.text.is_empty() {
-        write_html_escaped(buf, node.text)
-      }
-      if !node.children.is_empty() {
-        self.render_children_html(node.children, buf)
+      match node.raw_html {
+        Some(raw) => buf.write_string(raw)
+        None => {
+          if !node.text.is_empty() {
+            write_html_escaped(buf, node.text)
+          }
+          if !node.children.is_empty() {
+            self.render_node_content(node, buf)
+          }
+        }
       }
       buf.write_string("</\{tag}>")
     }
@@ -819,11 +884,16 @@ fn SsrSurface::render_node_html(
       buf.write_string("<\{tag}")
       write_common_attrs(buf, node, append_class_list(["uin-paragraph"], node))
       buf.write_char('>')
-      if !node.text.is_empty() {
-        write_html_escaped(buf, node.text)
-      }
-      if !node.children.is_empty() {
-        self.render_children_html(node.children, buf)
+      match node.raw_html {
+        Some(raw) => buf.write_string(raw)
+        None => {
+          if !node.text.is_empty() {
+            write_html_escaped(buf, node.text)
+          }
+          if !node.children.is_empty() {
+            self.render_node_content(node, buf)
+          }
+        }
       }
       buf.write_string("</\{tag}>")
     }
@@ -836,10 +906,16 @@ fn SsrSurface::render_node_html(
         append_class_list(["uin-heading", "uin-h\{lvl}"], node),
       )
       buf.write_char('>')
-      if !node.text.is_empty() {
-        write_html_escaped(buf, node.text)
-      } else if !node.children.is_empty() {
-        self.render_children_html(node.children, buf)
+      match node.raw_html {
+        Some(raw) => buf.write_string(raw)
+        None => {
+          if !node.text.is_empty() {
+            write_html_escaped(buf, node.text)
+          }
+          if !node.children.is_empty() {
+            self.render_node_content(node, buf)
+          }
+        }
       }
       buf.write_string("</h\{lvl}>")
     }
@@ -877,7 +953,7 @@ fn SsrSurface::render_node_html(
         append_class_list(["uin-refresh-control"], node),
       )
       buf.write_char('>')
-      self.render_children_html(node.children, buf)
+      self.render_node_content(node, buf)
       buf.write_string("</div>")
     }
     Button => {
@@ -920,7 +996,7 @@ fn SsrSurface::render_node_html(
       }
       write_common_attrs(buf, node, append_class_list(base, node))
       buf.write_char('>')
-      self.render_children_html(node.children, buf)
+      self.render_node_content(node, buf)
       buf.write_string("</button>")
     }
     Link => {
@@ -933,7 +1009,7 @@ fn SsrSurface::render_node_html(
           write_html_escaped(buf, lbl)
         }
       } else {
-        self.render_children_html(node.children, buf)
+        self.render_node_content(node, buf)
       }
       buf.write_string("</a>")
     }
@@ -941,7 +1017,7 @@ fn SsrSurface::render_node_html(
       buf.write_string("<form")
       write_common_attrs(buf, node, append_class_list(["uin-form"], node))
       buf.write_char('>')
-      self.render_children_html(node.children, buf)
+      self.render_node_content(node, buf)
       buf.write_string("</form>")
     }
     Landmark(lk) => {
@@ -956,7 +1032,7 @@ fn SsrSurface::render_node_html(
         ),
       )
       buf.write_char('>')
-      self.render_children_html(node.children, buf)
+      self.render_node_content(node, buf)
       buf.write_string("</\{tag}>")
     }
     Checkbox => {
@@ -1128,7 +1204,17 @@ fn SsrSurface::render_node_html(
       buf.write_string("<canvas")
       write_common_attrs(buf, node, append_class_list(["uin-custom"], node))
       buf.write_char('>')
-      self.render_children_html(node.children, buf)
+      self.render_node_content(node, buf)
+      buf.write_string("</canvas>")
+    }
+    Custom("gpu") => {
+      buf.write_string("<canvas")
+      if !node.attrs.contains("data-gpu-surface") {
+        node.set_attr("data-gpu-surface", "true")
+      }
+      write_common_attrs(buf, node, append_class_list(["uin-custom"], node))
+      buf.write_char('>')
+      self.render_node_content(node, buf)
       buf.write_string("</canvas>")
     }
     Custom("text_area") => {
@@ -1156,7 +1242,7 @@ fn SsrSurface::render_node_html(
       buf.write_string("<\{tag}")
       write_common_attrs(buf, node, append_class_list(["uin-custom"], node))
       buf.write_char('>')
-      self.render_children_html(node.children, buf)
+      self.render_node_content(node, buf)
       buf.write_string("</\{tag}>")
     }
   }

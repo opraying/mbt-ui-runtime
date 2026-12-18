@@ -9,6 +9,10 @@ pub using @UiHostCore {
   type ZoomPhase,
   type ZoomSource,
   type ZoomGesture,
+  type InputEvent,
+  type WheelCapture,
+  type PointerPhase,
+  type InputModifiers,
 }
 
 ///|
@@ -616,6 +620,26 @@ pub fn[Msg, R] custom_view(
 }
 
 ///|
+fn parse_pointer_xy(ev : @Ui.DomEventPayload) -> (Double, Double)? {
+  let parts : Array[StringView] = []
+  for part in ev.value().split(",") {
+    parts.push(part)
+  }
+  if parts.length() >= 2 {
+    match
+      (
+        @UiHostCore.parse_double_wire(parts[0]),
+        @UiHostCore.parse_double_wire(parts[1]),
+      ) {
+      (Some(x), Some(y)) => Some((x, y))
+      _ => None
+    }
+  } else {
+    None
+  }
+}
+
+///|
 /// Attach a raw pointer-move listener (`pointermove` event, payload
 /// `"x,y,time_ms"`) to `node`. Coordinates are in the node's local
 /// (canvas) space. Complements `pan` (which needs a press): use for
@@ -628,21 +652,86 @@ pub fn[Msg, R] on_pointer_move(
     (
       "pointermove",
       fn(ev : @Ui.DomEventPayload) {
-        let parts : Array[StringView] = []
-        for part in ev.value().split(",") {
-          parts.push(part)
+        match parse_pointer_xy(ev) {
+          Some((x, y)) => Some(handler(x, y))
+          None => None
         }
-        if parts.length() >= 2 {
-          match
-            (
-              @UiHostCore.parse_double_wire(parts[0]),
-              @UiHostCore.parse_double_wire(parts[1]),
-            ) {
-            (Some(x), Some(y)) => Some(handler(x, y))
-            _ => None
-          }
-        } else {
-          None
+      },
+    ),
+  ])
+}
+
+///|
+/// Attach a raw pointer-down listener (`pointerdown` event, payload
+/// `"x,y,time_ms"`) to `node`.
+pub fn[Msg, R] on_pointer_down(
+  node : @Ui.ViewNode[Msg, R],
+  handler : (Double, Double) -> Msg,
+) -> @Ui.ViewNode[Msg, R] {
+  with_props_and_events(node, [], [
+    (
+      "pointerdown",
+      fn(ev : @Ui.DomEventPayload) {
+        match parse_pointer_xy(ev) {
+          Some((x, y)) => Some(handler(x, y))
+          None => None
+        }
+      },
+    ),
+  ])
+}
+
+///|
+/// Attach a raw pointer-up listener (`pointerup` event, payload
+/// `"x,y,time_ms"`) to `node`.
+pub fn[Msg, R] on_pointer_up(
+  node : @Ui.ViewNode[Msg, R],
+  handler : (Double, Double) -> Msg,
+) -> @Ui.ViewNode[Msg, R] {
+  with_props_and_events(node, [], [
+    (
+      "pointerup",
+      fn(ev : @Ui.DomEventPayload) {
+        match parse_pointer_xy(ev) {
+          Some((x, y)) => Some(handler(x, y))
+          None => None
+        }
+      },
+    ),
+  ])
+}
+
+///|
+/// Attach a `keydown` listener (`ev.key()`) to any focusable `ViewNode`.
+pub fn[Msg, R] on_key_down(
+  node : @Ui.ViewNode[Msg, R],
+  handler : (String) -> Msg?,
+) -> @Ui.ViewNode[Msg, R] {
+  with_props_and_events(node, [], [
+    ("keydown", fn(ev : @Ui.DomEventPayload) { handler(ev.key()) }),
+  ])
+}
+
+///|
+/// Attach a unified `@UiHostCore.InputEvent` listener (`input_enabled`,
+/// optional `input_wheel` policy) to `node`.
+pub fn[Msg, R] on_input_event(
+  node : @Ui.ViewNode[Msg, R],
+  handler : (@UiHostCore.InputEvent) -> Msg?,
+  wheel? : @UiHostCore.WheelCapture,
+) -> @Ui.ViewNode[Msg, R] {
+  let props : Array[(String, @Ui.PropValue)] = [("input_enabled", Bool(true))]
+  match wheel {
+    Some(w) => props.push(("input_wheel", Str(w.to_token())))
+    Option::None => ()
+  }
+  with_props_and_events(node, props, [
+    (
+      @UiHostCore.INPUT_EVENT_NAME,
+      fn(ev : @Ui.DomEventPayload) {
+        match @UiHostCore.InputEvent::decode(ev.value()) {
+          Some(ie) => handler(ie)
+          Option::None => Option::None
         }
       },
     ),

@@ -27,6 +27,7 @@ import {
   "opraying/ui-kit/UiKitWindows",
   "opraying/ui-kit/UiKitSystem",
   "opraying/ui-core/UiCanvas",
+  "opraying/ui-core/UiHostCore",
 } for "test"
 
 supported_targets = "native+js"

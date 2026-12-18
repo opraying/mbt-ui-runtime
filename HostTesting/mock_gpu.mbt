@@ -21,6 +21,8 @@ pub(all) struct MockGpuSurfaceEvent {
 priv struct MockGpuCallbacks {
   on_ready : ((MockGpuSurfaceEvent) -> Unit)?
   on_resize : ((MockGpuSurfaceEvent) -> Unit)?
+  on_gpu_ready : ((@UiGpu.GpuSurfaceEvent) -> Unit)?
+  on_gpu_resize : ((@UiGpu.GpuSurfaceEvent) -> Unit)?
   on_destroy : ((Int32, Int32) -> Unit)?
 }
 
@@ -33,10 +35,14 @@ pub fn register_gpu_view(
   on_surface_ready? : (MockGpuSurfaceEvent) -> Unit,
   on_surface_resize? : (MockGpuSurfaceEvent) -> Unit,
   on_surface_destroy? : (Int32, Int32) -> Unit,
+  on_gpu_ready? : (@UiGpu.GpuSurfaceEvent) -> Unit,
+  on_gpu_resize? : (@UiGpu.GpuSurfaceEvent) -> Unit,
 ) -> Unit {
   let cbs : MockGpuCallbacks = {
     on_ready: on_surface_ready,
     on_resize: on_surface_resize,
+    on_gpu_ready,
+    on_gpu_resize,
     on_destroy: on_surface_destroy,
   }
   let driver = @UiGpuView.GpuViewDriver::new(
@@ -82,10 +88,40 @@ pub fn register_gpu_view(
           Some(cb) => cb(ev)
           None => ()
         }
+        match cbs.on_gpu_ready {
+          Some(cb) =>
+            cb({
+              host_node_id: v.id,
+              handle: v.handle,
+              surface: Readback,
+              width: w,
+              height: h,
+              pixel_width: v.px_w,
+              pixel_height: v.px_h,
+              scale: v.scale,
+              format: v.format,
+            })
+          None => ()
+        }
       }
       if changed {
         match cbs.on_resize {
           Some(cb) => cb(ev)
+          None => ()
+        }
+        match cbs.on_gpu_resize {
+          Some(cb) =>
+            cb({
+              host_node_id: v.id,
+              handle: v.handle,
+              surface: Readback,
+              width: w,
+              height: h,
+              pixel_width: v.px_w,
+              pixel_height: v.px_h,
+              scale: v.scale,
+              format: v.format,
+            })
           None => ()
         }
       }

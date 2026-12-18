@@ -3,6 +3,7 @@ package "opraying/ui-runtime/UiNativeTesting"
 
 import {
   "moonbitlang/core/json",
+  "opraying/ui-core/UiGpu",
   "opraying/ui-core/UiHostCore",
   "opraying/ui-runtime/HostTesting",
   "opraying/ui-runtime/UiHost",
@@ -27,7 +28,7 @@ pub fn register_canvas_view(@HostTesting.MockNativeHost, @UiHost.UiHostSession[I
 
 pub fn register_default_plugins(@HostTesting.MockNativeHost, @UiHost.UiHostSession[Int32]) -> Unit
 
-pub fn register_gpu_view(@HostTesting.MockNativeHost, @UiHost.UiHostSession[Int32], on_surface_ready? : (@HostTesting.MockGpuSurfaceEvent) -> Unit, on_surface_resize? : (@HostTesting.MockGpuSurfaceEvent) -> Unit, on_surface_destroy? : (Int32, Int32) -> Unit) -> Unit
+pub fn register_gpu_view(@HostTesting.MockNativeHost, @UiHost.UiHostSession[Int32], on_surface_ready? : (@HostTesting.MockGpuSurfaceEvent) -> Unit, on_surface_resize? : (@HostTesting.MockGpuSurfaceEvent) -> Unit, on_surface_destroy? : (Int32, Int32) -> Unit, on_gpu_ready? : (@UiGpu.GpuSurfaceEvent) -> Unit, on_gpu_resize? : (@UiGpu.GpuSurfaceEvent) -> Unit) -> Unit
 
 pub fn register_video_view(@HostTesting.MockNativeHost, @UiHost.UiHostSession[Int32]) -> Unit
 

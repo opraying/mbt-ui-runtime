@@ -1023,11 +1023,7 @@ test "controlled SearchField edit with async schedule_flush never reverts accept
         _ => ()
       }
     },
-    set_listener=fn(n, cb) {
-      if n != 0 {
-        listener_ref.val = cb
-      }
-    },
+    set_listener=fn(n, cb) { if n != 0 { listener_ref.val = cb } },
     schedule_flush=fn(cb) { pending.push(cb) },
   )
   let comp : @Ui.UiComp[Unit, String, String, @Ui.NoEnv] = @Ui.UiComp::make(
@@ -1035,11 +1031,7 @@ test "controlled SearchField edit with async schedule_flush never reverts accept
     init=fn(ctx) { ctx.set("") },
     update=fn(ctx, msg) { ctx.set(msg) },
     view=fn(_ctx, q) {
-      @UiNative.search_field(
-        value=q,
-        placeholder="Search",
-        on_edit=fn(v) { v },
-      )
+      @UiNative.search_field(value=q, placeholder="Search", on_edit=fn(v) { v })
     },
   )
   let root = @UiNativeReconciler.mount_root(host, comp, ())

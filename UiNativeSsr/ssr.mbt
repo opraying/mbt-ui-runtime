@@ -135,6 +135,9 @@ fn[Model, Msg] finalize_ssr_result(
   let model = root.model()
   let state_json = root.export_state_json()
   let failures = root.runtime().ssr_failures()
+  for f in surface.failures() {
+    failures.push(f)
+  }
   if timed_out {
     failures.push(
       ("/", "ssr_timeout", "UiNativeSsr::render_to_html exceeded budget_ms"),

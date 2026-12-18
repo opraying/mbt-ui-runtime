@@ -228,7 +228,7 @@ pub fn frame_pace_wake_delay_ms(Double, top_hz? : Int32, req_hz? : Int32) -> Dou
 
 pub fn[PProps, Msg, R] glass_card(@Ui.ViewCtx[PProps], title? : String, subtitle? : String, testid? : String, class? : String, key? : String) -> @Ui.ViewNode[Msg, R]
 
-pub fn[Msg, R] gpu_surface(handle? : Int32, format? : @UiGpu.GpuPixelFormat, scale? : Double, iosurface_id? : UInt32, contents_gravity? : String, width? : Double, height? : Double, min_width? : Double, max_width? : Double, min_height? : Double, max_height? : Double, grow? : Bool, surface? : @UiHostCore.SurfaceToken, corner_radius? : Double, border? : Bool, key? : String, testid? : String, ref_? : @Ui.ElemRef[Unit], tooltip? : String) -> @Ui.ViewNode[Msg, R]
+pub fn[Msg, R] gpu_surface(handle? : Int32, format? : @UiGpu.GpuPixelFormat, scale? : Double, iosurface_id? : UInt32, contents_gravity? : String, class? : String, pan_enabled? : Bool, pan_threshold? : Double, focusable? : Bool, width? : Double, height? : Double, min_width? : Double, max_width? : Double, min_height? : Double, max_height? : Double, grow? : Bool, surface? : @UiHostCore.SurfaceToken, corner_radius? : Double, border? : Bool, key? : String, testid? : String, ref_? : @Ui.ElemRef[Unit], tooltip? : String) -> @Ui.ViewNode[Msg, R]
 
 pub fn[Msg, R] grid(columns~ : ArrayView[@UiHostCore.GridTrack], rows? : ArrayView[@UiHostCore.GridTrack], row_gap? : Double, column_gap? : Double, padding? : @UiHostCore.Insets, align? : @UiHostCore.Align, justify? : @UiHostCore.Justify, grow? : Bool, flex_grow? : Double, flex_shrink? : Double, width? : Double, height? : Double, min_width? : Double, max_width? : Double, min_height? : Double, max_height? : Double, surface? : @UiHostCore.SurfaceToken, corner_radius? : Double, border? : Bool, titlebar_safe_area? : Bool, class? : String, key? : String, testid? : String, ref_? : @Ui.ElemRef[Unit], tooltip? : String, ArrayView[@Ui.ViewNode[Msg, R]]) -> @Ui.ViewNode[Msg, R]
 
@@ -306,9 +306,17 @@ pub fn on_animation_wakeup(() -> Unit) -> () -> Unit
 
 pub fn[Msg, R] on_hover(@Ui.ViewNode[Msg, R], (Bool) -> Msg) -> @Ui.ViewNode[Msg, R]
 
+pub fn[Msg, R] on_input_event(@Ui.ViewNode[Msg, R], (@UiHostCore.InputEvent) -> Msg?, wheel? : @UiHostCore.WheelCapture) -> @Ui.ViewNode[Msg, R]
+
+pub fn[Msg, R] on_key_down(@Ui.ViewNode[Msg, R], (String) -> Msg?) -> @Ui.ViewNode[Msg, R]
+
 pub fn[Msg, R] on_layout(@Ui.ViewNode[Msg, R], (Double, Double, Double, Double) -> Msg) -> @Ui.ViewNode[Msg, R]
 
+pub fn[Msg, R] on_pointer_down(@Ui.ViewNode[Msg, R], (Double, Double) -> Msg) -> @Ui.ViewNode[Msg, R]
+
 pub fn[Msg, R] on_pointer_move(@Ui.ViewNode[Msg, R], (Double, Double) -> Msg) -> @Ui.ViewNode[Msg, R]
+
+pub fn[Msg, R] on_pointer_up(@Ui.ViewNode[Msg, R], (Double, Double) -> Msg) -> @Ui.ViewNode[Msg, R]
 
 pub fn[Msg, R] on_zoom(@Ui.ViewNode[Msg, R], (@UiHostCore.ZoomGesture) -> Msg) -> @Ui.ViewNode[Msg, R]
 
@@ -671,6 +679,10 @@ pub using @UiHostCore {type ImageFit}
 
 pub using @UiHostCore {type ImageSource}
 
+pub using @UiHostCore {type InputEvent}
+
+pub using @UiHostCore {type InputModifiers}
+
 pub using @UiHostCore {type Insets}
 
 pub using @UiHostCore {type Justify}
@@ -706,6 +718,8 @@ pub using @UiHostCore {type PanRecognizer}
 pub using @FabricStyle {type PatchVal}
 
 pub using @UiHostCore {type PlatformColor}
+
+pub using @UiHostCore {type PointerPhase}
 
 pub using @UiHostCore {type PresenceEffect}
 
@@ -762,6 +776,8 @@ pub using @UiVideo {type VideoPlaybackState}
 pub using @FabricStyle {type ViewVisuals}
 
 pub using @FabricStyle {type VisualPatch}
+
+pub using @UiHostCore {type WheelCapture}
 
 pub using @UiHostCore {type WindowDimensions}
 

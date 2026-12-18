@@ -1325,9 +1325,14 @@ test "PluginBundle symmetrical codegen emits TS/JSX, effect/ui, skill md, host-c
     .prop_str("text", c.str("text", default="ready"))
     .to_node()
   })
-  let cap_table : @CapTable.CapTable[Unit] = @CapTable.CapTable::new("demo.badge", [
-    @CapTable.OpSpec::new("ping", args=[], ret=Str, fn(_, _) { Ok(@HostValue.HostRet::Str("pong")) }),
-  ])
+  let cap_table : @CapTable.CapTable[Unit] = @CapTable.CapTable::new(
+    "demo.badge",
+    [
+      @CapTable.OpSpec::new("ping", args=[], ret=Str, fn(_, _) {
+        Ok(@HostValue.HostRet::Str("pong"))
+      }),
+    ],
+  )
   let plugin : @PluginSpec.FeaturePlugin[Int32] = @PluginSpec.FeaturePlugin::new(
     name="demo-badge",
     version="0.1.0",
@@ -1346,7 +1351,9 @@ test "PluginBundle symmetrical codegen emits TS/JSX, effect/ui, skill md, host-c
     tree_import_from="verx/jsx/ui-tree",
   )
   assert_true(jsx.contains("from \"verx/jsx/ui-host\""))
-  assert_true(jsx.contains("export function DemoBadge(props: DemoBadgeProps): UiNode"))
+  assert_true(
+    jsx.contains("export function DemoBadge(props: DemoBadgeProps): UiNode"),
+  )
   assert_true(jsx.contains("createElement(\"demo:Badge\")"))
 
   let eff = bundle.to_ts_effect_ui()
@@ -1361,7 +1368,10 @@ test "PluginBundle symmetrical codegen emits TS/JSX, effect/ui, skill md, host-c
   assert_true(dts.contains("export declare namespace demo__badge {"))
   assert_true(dts.contains("function ping(): string;"))
 
-  let mock = @HostTesting.MockNativeHost::new(viewport_w=320.0, viewport_h=120.0)
+  let mock = @HostTesting.MockNativeHost::new(
+    viewport_w=320.0,
+    viewport_h=120.0,
+  )
   let sess = @UiHost.UiHostSession::new(mock.host_ops())
   let guest_ui = @HostGuestUi.HostGuestUi::new(sess)
   let guest_opts = bundle.guest_kit_options(sess, strict=false).unwrap()

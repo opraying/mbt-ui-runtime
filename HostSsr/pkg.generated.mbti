@@ -24,6 +24,7 @@ pub struct SsrSurface {
 }
 pub fn SsrSurface::collect_classes_into(Self, @Tailwind.TailwindSheet) -> Unit
 pub fn SsrSurface::collect_css(Self, include_base_css? : Bool, include_theme_vars? : Bool, viewport_mode? : @UiHostCore.WebViewportMode, design? : @TailwindTokens.DesignSystemSpec) -> String
+pub fn SsrSurface::failures(Self) -> Array[(String, String, String)]
 pub fn SsrSurface::host_ops(Self) -> @HostDriverCore.HostOps[Int32]
 pub fn SsrSurface::is_dark(Self) -> Bool
 pub fn SsrSurface::new(design? : @TailwindTokens.DesignSystemSpec, dark? : Bool) -> Self

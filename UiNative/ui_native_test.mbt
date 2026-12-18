@@ -488,4 +488,54 @@ test "rich_text encodes/decodes TextRun and ResolvedRichRun and kit_button forwa
     }
     _ => fail("expected kit_button vnode")
   }
+
+  let gpu : @Ui.ViewNode[String, @Ui.NoEnv] = @UiNative.on_key_down(
+    @UiNative.on_pointer_down(
+      @UiNative.gpu_surface(
+        class="w-full h-full",
+        pan_enabled=true,
+        pan_threshold=4.0,
+        focusable=true,
+        testid="gpu-canvas",
+      ),
+      fn(x, y) { "down:\{x},\{y}" },
+    ),
+    fn(k) { Some("key:\{k}") },
+  )
+  match gpu.to_vnode() {
+    Element(tag~, attrs~, props~, events~, ..) => {
+      assert_eq(tag, "ui:custom:gpu")
+      assert_true(props.contains(("class", Str("w-full h-full"))))
+      assert_true(props.contains(("pan_enabled", Bool(true))))
+      assert_true(props.contains(("pan_threshold", Num(4.0))))
+      assert_true(
+        attrs.contains(("tabindex", "0")) ||
+        props.contains(("tabindex", Str("0"))),
+      )
+      assert_eq(events.length(), 2)
+    }
+    _ => fail("expected gpu_surface vnode")
+  }
+
+  let inp_gpu : @Ui.ViewNode[String, @Ui.NoEnv] = @UiNative.on_input_event(
+    @UiNative.gpu_surface(focusable=true, testid="input-gpu"),
+    fn(ie) {
+      match ie {
+        Pointer(p) => Some("ptr:\{p.x},\{p.y}")
+        Wheel(w) => Some("wheel:\{w.dx},\{w.dy}")
+        Key(k) => Some("key:\{k.key}")
+        _ => None
+      }
+    },
+    wheel=All,
+  )
+  match inp_gpu.to_vnode() {
+    Element(props~, events~, ..) => {
+      assert_true(props.contains(("input_enabled", Bool(true))))
+      assert_true(props.contains(("input_wheel", Str("all"))))
+      assert_eq(events.length(), 1)
+      assert_eq(events[0].event, @UiHostCore.INPUT_EVENT_NAME)
+    }
+    _ => fail("expected gpu_surface vnode with on_input_event")
+  }
 }

@@ -78,6 +78,10 @@ pub fn[Msg, R] gpu_surface(
   scale? : Double,
   iosurface_id? : UInt32,
   contents_gravity? : String,
+  class? : String,
+  pan_enabled? : Bool,
+  pan_threshold? : Double,
+  focusable? : Bool,
   width? : Double,
   height? : Double,
   min_width? : Double,
@@ -112,6 +116,22 @@ pub fn[Msg, R] gpu_surface(
   }
   match iosurface_id {
     Some(sid) => props.push(("iosurface_id", Num(sid.to_double())))
+    Option::None => ()
+  }
+  match class {
+    Some(c) if !c.is_empty() => props.push(("class", Str(c)))
+    _ => ()
+  }
+  match pan_enabled {
+    Some(b) => props.push(("pan_enabled", Bool(b)))
+    Option::None => ()
+  }
+  match pan_threshold {
+    Some(t) => props.push(("pan_threshold", Num(t)))
+    Option::None => ()
+  }
+  match focusable {
+    Some(b) => props.push(("tabindex", Str(if b { "0" } else { "-1" })))
     Option::None => ()
   }
   custom_view(

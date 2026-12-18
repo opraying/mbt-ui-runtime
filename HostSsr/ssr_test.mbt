@@ -233,3 +233,78 @@ test "Wave 5 HostSsr: dedup testid/role/aria-current, parity styles, glyph icons
   assert_true(shared_css.contains(".bg-slate-900"))
   session.dispose()
 }
+
+///|
+test "HostSsr renders ui:custom:gpu as canvas with data-gpu-surface" {
+  let (ssr, session) = @HostSsr.mount_session()
+  let gpu = session.create_node(Custom("gpu"))
+  session.set_class(gpu, "w-full h-64")
+  session.set_prop(gpu, TestId("ocean-gpu"))
+  session.insert_before(0, gpu)
+  session.flush()
+  let html = ssr.to_html()
+  assert_true(html.contains("<canvas"))
+  assert_true(html.contains("data-gpu-surface=\"true\""))
+  assert_true(html.contains("data-testid=\"ocean-gpu\""))
+  assert_true(html.contains("class=\"uin-custom w-full h-64\""))
+  assert_true(html.contains("</canvas>"))
+  session.dispose()
+}
+
+///|
+test "HostSsr raw_html, heading text+children, attr class merge" {
+  let (ssr, session) = @HostSsr.mount_session()
+
+  let lbl = session.create_node(Label)
+  session.set_raw_prop(lbl, "__mbt_raw_html", Str("<svg><circle r=\"4\"/></svg>"))
+  session.set_prop(lbl, Text("ignored"))
+
+  let h = session.create_node(Heading(2))
+  session.set_prop(h, Text("Title "))
+  let em = session.create_node(Label)
+  session.set_raw_prop(em, "__html_tag", Str("em"))
+  session.set_prop(em, Text("accent"))
+  session.insert_before(h, em)
+
+  let box = session.create_node(Paragraph)
+  session.set_class(box, "from-prop")
+  session.set_raw_prop(box, "class", Str("from-attr"))
+  session.set_prop(box, Text("body"))
+
+  let root = session.create_node(VStack)
+  session.insert_before(0, root)
+  session.insert_before(root, lbl)
+  session.insert_before(root, h)
+  session.insert_before(root, box)
+  session.flush()
+
+  let html = ssr.to_html()
+  assert_true(html.contains("<svg><circle"))
+  assert_false(html.contains("ignored"))
+  assert_true(html.contains("<h2"))
+  assert_true(html.contains("Title "))
+  assert_true(html.contains("<em"))
+  assert_true(html.contains("accent"))
+  assert_true(html.contains("from-prop"))
+  assert_true(html.contains("from-attr"))
+  session.dispose()
+}
+
+///|
+test "HostSsr reports unknown semantic html tags as failures" {
+  let (ssr, session) = @HostSsr.mount_session()
+  let bad = session.create_node(Label)
+  session.set_raw_prop(bad, "__html_tag", Str("script"))
+  session.set_prop(bad, Text("x"))
+  let good = session.create_node(Label)
+  session.set_raw_prop(good, "__html_tag", Str("small"))
+  session.set_prop(good, Text("y"))
+  session.insert_before(0, bad)
+  session.insert_before(0, good)
+  session.flush()
+  let failures = ssr.failures()
+  assert_true(failures.any(fn(f) { f.1 == "unknown_html_tag" }))
+  let html = ssr.to_html()
+  assert_true(html.contains("<small"))
+  session.dispose()
+}

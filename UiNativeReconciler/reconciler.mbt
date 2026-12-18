@@ -424,6 +424,7 @@ fn[Node] flatten_rendered_memo(
         @UiNative.NativeKind::VStack,
       )
       let mut has_testid = false
+      let mut has_class = false
       let mut has_text_prop = false
       let mut has_data_state = false
       let mut has_role = false
@@ -511,6 +512,7 @@ fn[Node] flatten_rendered_memo(
                   if !attrs.is_empty() {
                     match np {
                       TestId(_) => has_testid = true
+                      ClassName(_) => has_class = true
                       CustomProp("data_state", _) => has_data_state = true
                       CustomProp("role", _) => has_role = true
                       CustomProp("aria_label", _) => has_aria_label = true
@@ -568,6 +570,10 @@ fn[Node] flatten_rendered_memo(
             continue
           }
           match pair.0 {
+            "class" if !has_class => {
+              has_class = true
+              acc.push(("class", ClassName(pair.1)))
+            }
             "data-testid" if !has_testid => {
               has_testid = true
               acc.push(("testid", TestId(pair.1)))
@@ -643,8 +649,14 @@ fn[Node] flatten_rendered_memo(
                     ),
                   )
                 None =>
-                  if attr_key != "class" &&
-                    attr_key != "disabled" &&
+                  if attr_key == "class" {
+                    Some(
+                      (
+                        "class",
+                        fn() { Some(ClassName(compute())) },
+                      ),
+                    )
+                  } else if attr_key != "disabled" &&
                     attr_key != "placeholder" &&
                     @UiHostCore.map_custom_html_attr(attr_key) is Some(_) {
                     Some(

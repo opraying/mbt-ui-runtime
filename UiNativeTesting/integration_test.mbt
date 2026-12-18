@@ -693,3 +693,71 @@ test "UiNative.component, TestDevice subscriptions, stack/link, and native widge
   assert_eq(root.model().2, "U:/details")
   root.dispose()
 }
+
+///|
+test "UiNative on_input_event routes UiHostSession HostEvent::input through reconciler" {
+  let received : Array[String] = []
+  let comp : @Ui.UiComp[Unit, Unit, String, @Ui.NoEnv] = @Ui.UiComp::make(
+    "InputCanvas",
+    init=fn(ctx) { ctx.set(()) },
+    update=fn(ctx, msg) {
+      received.push(msg)
+      ctx.set(())
+    },
+    view=fn(_ctx, _m) {
+      @UiNative.on_input_event(
+        @UiNative.gpu_surface(
+          width=200.0,
+          height=100.0,
+          focusable=true,
+          testid="gpu-input",
+        ),
+        fn(ie) {
+          match ie {
+            Pointer(p) => Some("ptr:\{p.phase.to_token()}:\{p.x}:\{p.y}")
+            Wheel(w) => Some("wheel:\{w.dx}:\{w.dy}")
+            _ => None
+          }
+        },
+        wheel=All,
+      )
+    },
+  )
+  let (host, root) = @UiNativeTesting.mount_root(comp, ())
+  let host_id = host.node_by_testid("gpu-input").unwrap()
+  assert_eq(
+    host.prop_of(host_id, "custom:input_enabled"),
+    Some(@UiHostCore.HostProp::CustomProp("input_enabled", Bool(true))),
+  )
+  assert_eq(
+    host.prop_of(host_id, "custom:input_wheel"),
+    Some(@UiHostCore.HostProp::CustomProp("input_wheel", Str("all"))),
+  )
+  let sess = root.session()
+  let sess_id = sess.find_node_by_testid("gpu-input").unwrap()
+  let ptr_ev : @UiNative.InputEvent = Pointer({
+    phase: Down,
+    x: 24.0,
+    y: 48.0,
+    button: 0,
+    pressed: true,
+    clicks: 1,
+    mods: { shift: false, control: false, alt: false, meta: false, },
+    time_ms: 100.0,
+  })
+  let wheel_ev : @UiNative.InputEvent = Wheel({
+    x: 24.0,
+    y: 48.0,
+    dx: 1.5,
+    dy: -3.0,
+    precise: true,
+    momentum: false,
+    phase: Move,
+    mods: { shift: false, control: false, alt: false, meta: false, },
+    time_ms: 108.0,
+  })
+  sess.emit_node_event(sess_id, @UiHostCore.HostEvent::input(ptr_ev))
+  sess.emit_node_event(sess_id, @UiHostCore.HostEvent::input(wheel_ev))
+  assert_eq(received, ["ptr:down:24:48", "wheel:1.5:-3"])
+  root.dispose()
+}

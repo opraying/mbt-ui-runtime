@@ -107,3 +107,42 @@ test "HostTesting register_gpu_view fires surface lifecycle callbacks across Nat
     "destroy:\{live_gpu}:11",
   ])
 }
+
+///|
+test "HostTesting fires portable GpuSurfaceEvent and invokes destroy on subtree removal" {
+  let host = @HostTesting.MockNativeHost::new()
+  let session = @UiHost.UiHostSession::new(host.host_ops())
+  let gpu_events : Array[@UiGpu.GpuSurfaceEvent] = []
+  let destroyed : Array[(Int32, Int32)] = []
+  @HostTesting.register_gpu_view(
+    host,
+    session,
+    on_gpu_ready=fn(ev) { gpu_events.push(ev) },
+    on_gpu_resize=fn(ev) { gpu_events.push(ev) },
+    on_surface_destroy=fn(id, handle) { destroyed.push((id, handle)) },
+  )
+
+  session.begin_batch()
+  let root = session.root_node().id
+  let container = session.create_node(VStack)
+  let gpu = session.create_node(Custom("gpu"))
+  session.set_class(gpu, "w-[160px] h-[100px]")
+  session.set_raw_prop(gpu, "handle", Num(42.0))
+  session.insert_before(container, gpu)
+  session.insert_before(root, container)
+  session.end_batch()
+
+  let live_gpu = session.get_node(gpu).unwrap().node
+  assert_eq(gpu_events.length(), 2)
+  assert_eq(gpu_events[0].host_node_id, live_gpu)
+  assert_eq(gpu_events[0].handle, 42)
+  assert_eq(gpu_events[0].surface, @UiGpu.GpuNativeSurface::Readback)
+  assert_eq(gpu_events[0].pixel_width, 160)
+  assert_eq(gpu_events[0].pixel_height, 100)
+
+  // Unmount the parent container without disposing the session: gpu destroy hook must fire.
+  session.destroy_node(container)
+  assert_eq(destroyed, [(live_gpu, 42)])
+  session.dispose()
+  assert_eq(destroyed.length(), 1)
+}
