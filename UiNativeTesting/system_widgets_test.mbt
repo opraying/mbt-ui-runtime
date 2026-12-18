@@ -15,7 +15,7 @@ priv struct SysDemoModel {
 }
 
 ///|
-test "UiNativeSystem schedules macOS, iOS, Android, GTK, Win32 controls without Tailwind visuals" {
+test "UiKitSystem portable native controls schedule without Tailwind visuals" {
   let comp : @Ui.UiComp[Unit, SysDemoModel, SysDemoMsg, @Ui.NoEnv] = @Ui.UiComp::make(
     "SystemWidgetsDemo",
     init=fn(ctx) {
@@ -35,44 +35,45 @@ test "UiNativeSystem schedules macOS, iOS, Android, GTK, Win32 controls without 
         class="p-4 gap-3 items-start bg-slate-900",
         testid="container",
         [
-          @UiKitMacos.ns_button(
+          @UiKitSystem.button(
             "Mini Action",
             on_press=Pressed,
             bezel=Push,
             size=Mini,
             testid="mac_mini",
           ),
-          @UiKitMacos.ns_glass_button(
+          @UiKitSystem.button(
             "Large Glass",
             on_press=Pressed,
+            bezel=Glass,
             size=Large,
             testid="mac_large",
           ),
-          @UiKitIos.ui_switch(
+          @UiKitSystem.switch_toggle(
             checked=m.enabled,
             on_change=fn(v) { Toggled(v) },
             testid="ios_sw",
           ),
-          @UiKitAndroid.android_seek_bar(
+          @UiKitSystem.slider(
             value=m.level,
             on_change=fn(v) { Slid(v) },
             min=0.0,
             max=1.0,
             testid="and_slider",
           ),
-          @UiKitIos.ui_segmented_control(
+          @UiKitSystem.segmented(
             [("a", "Alpha"), ("b", "Beta")],
             selected=m.tab,
             on_change=fn(v) { Picked(v) },
             testid="ios_seg",
           ),
-          @UiKitLinux.gtk_check_button(
+          @UiKitSystem.checkbox(
             "GTK Check",
             checked=m.enabled,
             on_change=fn(v) { Toggled(v) },
             testid="gtk_chk",
           ),
-          @UiKitWindows.win32_progress_bar(value=m.level, testid="win_prog"),
+          @UiKitSystem.progress(value=m.level, testid="win_prog"),
         ],
       )
     },
@@ -118,4 +119,27 @@ test "UiNativeSystem schedules macOS, iOS, Android, GTK, Win32 controls without 
   host.select_item(ios_seg_id, "b")
   assert_eq(root.model().tab, "b")
   root.dispose()
+}
+///|
+/// Platform modules (`UiKitMacos`, `UiKitIos`, …) can be imported on every
+/// platform; off their own platform their native controls render nothing.
+test "platform-module controls render only where their module is available" {
+  let avail = [
+    @UiKitMacos.is_available(),
+    @UiKitIos.is_available(),
+    @UiKitAndroid.is_available(),
+    @UiKitLinux.is_available(),
+    @UiKitWindows.is_available(),
+  ]
+  assert_true(avail.filter(fn(a) { a }).length() <= 1)
+  let nodes : Array[@Ui.ViewNode[SysDemoMsg, @Ui.NoEnv]] = [
+    @UiKitMacos.ns_button("x"),
+    @UiKitIos.ui_switch(),
+    @UiKitAndroid.android_seek_bar(),
+    @UiKitLinux.gtk_check_button("x"),
+    @UiKitWindows.win32_progress_bar(),
+  ]
+  for i, n in nodes {
+    assert_eq(n.to_vnode() is Empty, !avail[i])
+  }
 }
