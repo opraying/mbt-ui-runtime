@@ -86,6 +86,8 @@ pub struct HostNode[Node] {
   priv mut fixed_root : Bool
   /// The host moved this node's view into its window-level top layer.
   priv mut top_layer_hoisted : Bool
+  /// `HostOps::set_handled_events` mask last sent to the host.
+  priv mut handled_events : UInt32
   priv mut last_fixed_viewport : (Double, Double)?
   priv leaf_measure_cache : Array[(Double, Double, Double, Double)]
   priv mut lm0_ew : Double
@@ -642,6 +644,7 @@ fn[Node] UiHostSession::new_internal(
     portal_boundary: false,
     fixed_root: false,
     top_layer_hoisted: false,
+    handled_events: 0U,
     last_fixed_viewport: None,
     leaf_measure_cache: [],
     lm0_ew: 0.0 / 0.0,
@@ -2491,6 +2494,7 @@ pub fn[Node] UiHostSession::create_host_node(
     portal_boundary: false,
     fixed_root: false,
     top_layer_hoisted: false,
+    handled_events: 0U,
     last_fixed_viewport: None,
     leaf_measure_cache: [],
     lm0_ew: 0.0 / 0.0,
@@ -3102,6 +3106,10 @@ pub fn[Node] UiHostSession::destroy_host_node(
     return
   }
   live.host_view_alive = false
+  if live.handled_events != 0U {
+    live.handled_events = 0U
+    (self.host.set_handled_events)(live.node, 0U)
+  }
   let can_recycle = !self.disposed.val &&
     self.display_mode_val == Visible &&
     !self.retiring_nodes.contains(live.id) &&
@@ -3766,6 +3774,29 @@ pub fn[Node] UiHostSession::set_host_node_events(
 ) -> Unit {
   live.has_events = has_events
   self.ensure_node_listener(live)
+}
+
+///|
+/// Tell the host which event families `live` has its own handlers for
+/// (`press`: `click` / `press`; `key`: `keydown` / `keyup`). Native dispatch
+/// is target-only, so the host makes a node with a press handler the press
+/// target for clicks inside it, and may route window-level keys (Escape in an
+/// open top-layer overlay) to the nearest key handler.
+pub fn[Node] UiHostSession::set_host_node_handled_events(
+  self : UiHostSession[Node],
+  live : HostNode[Node],
+  press~ : Bool,
+  key~ : Bool,
+) -> Unit {
+  let mask = (if press { @HostDriverCore.HOST_HANDLES_PRESS } else { 0U }) |
+    (if key { @HostDriverCore.HOST_HANDLES_KEY } else { 0U })
+  if live.handled_events == mask {
+    return
+  }
+  live.handled_events = mask
+  if live.host_view_alive && !live.disposed {
+    (self.host.set_handled_events)(live.node, mask)
+  }
 }
 
 ///|
@@ -4802,6 +4833,9 @@ fn[Node] UiHostSession::materialize_single_view(
 ) -> Unit {
   live.node = self.acquire_or_create_os_view(live.kind)
   live.host_view_alive = true
+  if live.handled_events != 0U {
+    (self.host.set_handled_events)(live.node, live.handled_events)
+  }
   for _k, prop in live.props {
     (self.host.set_prop)(live.node, prop)
     match live.kind {

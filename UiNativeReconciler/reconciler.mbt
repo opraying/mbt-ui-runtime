@@ -1717,6 +1717,20 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
     set_events=fn(live, events) {
       let has_ev = !events.is_empty()
       sync_node_listener(live, has_ev)
+      let mut handles_press = false
+      let mut handles_key = false
+      for ev in events {
+        match ev.0 {
+          "click" | "press" => handles_press = true
+          "keydown" | "keyup" => handles_key = true
+          _ => ()
+        }
+      }
+      session.set_host_node_handled_events(
+        live,
+        press=handles_press,
+        key=handles_key,
+      )
       let mut has_layout = false
       for ev in events {
         if ev.0 == "layout" {

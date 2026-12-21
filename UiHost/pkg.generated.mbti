@@ -221,6 +221,7 @@ pub fn[Node] UiHostSession::set_display_mode(Self[Node], DisplayMode) -> Unit
 pub fn[Node] UiHostSession::set_event_listener(Self[Node], Int32, has_events? : Bool, ((@UiHostCore.HostEvent) -> Unit)?) -> Unit
 pub fn[Node] UiHostSession::set_global_event_sink(Self[Node], ((Int32, @UiHostCore.HostEvent) -> Unit)?) -> Unit
 pub fn[Node] UiHostSession::set_host_node_events(Self[Node], HostNode[Node], Bool) -> Unit
+pub fn[Node] UiHostSession::set_host_node_handled_events(Self[Node], HostNode[Node], press~ : Bool, key~ : Bool) -> Unit
 pub fn[Node] UiHostSession::set_layout_listener(Self[Node], Int32, ((@Taffy.Rect) -> Unit)?) -> Unit
 pub fn[Node] UiHostSession::set_node_events(Self[Node], Int32, Bool) -> Unit
 pub fn[Node] UiHostSession::set_portal_boundary(Self[Node], Int32, Bool) -> Unit

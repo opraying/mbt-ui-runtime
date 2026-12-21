@@ -74,6 +74,14 @@ pub fn[Node] HostMotionOps::make(
 }
 
 ///|
+/// `HostOps::set_handled_events` bit: the node has a `click` / `press` handler.
+pub const HOST_HANDLES_PRESS : UInt32 = 1
+
+///|
+/// `HostOps::set_handled_events` bit: the node has a `keydown` / `keyup` handler.
+pub const HOST_HANDLES_KEY : UInt32 = 2
+
+///|
 /// Backend-agnostic capability table implemented by macOS AppKit, Linux GTK4, JS/Web, or MockNativeHost.
 pub struct HostOps[Node] {
   root_node : () -> Node
@@ -107,6 +115,14 @@ pub struct HostOps[Node] {
   /// Hosts without a top layer return `false` (the default) and keep
   /// parent-relative frames.
   set_top_layer : (Node, Bool) -> Bool
+  /// Which event families the node has its own handlers for, as a mask of
+  /// `HOST_HANDLES_PRESS` / `HOST_HANDLES_KEY` (`0U` = none). Native
+  /// dispatch is target-only: a node with its own press handler is the press
+  /// target for clicks inside it (plain containers become pressable and no
+  /// longer pass the click to an ancestor button), and a host can route
+  /// window-level keys such as Escape to the nearest key handler. Defaults to
+  /// a no-op.
+  set_handled_events : (Node, UInt32) -> Unit
   apply_visuals : (Node, @FabricStyle.NodeVisuals, @FabricStyle.VisualPatch) -> Unit
   apply_layout : (Node, @Taffy.LayoutStyle?) -> Unit
   set_tracked_states : (Node, UInt32) -> Unit
@@ -149,6 +165,7 @@ pub fn[Node] HostOps::make(
   bring_to_front? : (Node, Node) -> Unit,
   set_popover_frame? : (Node, Double, Double) -> Unit,
   set_top_layer? : (Node, Bool) -> Bool,
+  set_handled_events? : (Node, UInt32) -> Unit,
   apply_visuals? : (Node, @FabricStyle.NodeVisuals, @FabricStyle.VisualPatch) -> Unit,
   apply_layout? : (Node, @Taffy.LayoutStyle?) -> Unit,
   set_tracked_states? : (Node, UInt32) -> Unit,
@@ -191,6 +208,7 @@ pub fn[Node] HostOps::make(
     bring_to_front: bring_to_front.unwrap_or(fn(_parent, _child) { () }),
     set_popover_frame: set_popover_frame.unwrap_or(fn(_node, _w, _h) { () }),
     set_top_layer: set_top_layer.unwrap_or(fn(_node, _on) { false }),
+    set_handled_events: set_handled_events.unwrap_or(fn(_node, _mask) { () }),
     apply_visuals: apply_visuals.unwrap_or(fn(_node, _vis, _patch) { () }),
     apply_layout: apply_layout.unwrap_or(fn(_node, _layout) { () }),
     set_tracked_states: set_tracked_states.unwrap_or(fn(_node, _mask) { () }),
