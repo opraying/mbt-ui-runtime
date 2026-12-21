@@ -9,7 +9,6 @@ import {
   "opraying/tailwind/TailwindTokens",
   "opraying/fabric/Fabric",
   "opraying/fabric/FabricStyle",
-  "opraying/ui-kit/UiKit",
   "opraying/ui-kit/UiKitComponents",
   "opraying/ui-kit/UiKitSkinCore",
   "opraying/ui-kit/UiKitBehaviors",
@@ -18,7 +17,6 @@ import {
 
 import {
   "opraying/ui/UiTesting",
-  "opraying/ui-kit/UiKit",
 } for "test"
 
 supported_targets = "native+js"

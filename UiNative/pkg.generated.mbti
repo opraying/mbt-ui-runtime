@@ -11,7 +11,6 @@ import {
   "opraying/ui-core/UiGpu",
   "opraying/ui-core/UiHostCore",
   "opraying/ui-core/UiVideo",
-  "opraying/ui-kit/UiKit",
   "opraying/ui-kit/UiKitBehaviors",
   "opraying/ui-kit/UiKitSkinCore",
   "opraying/ui-kit/UiKitSpec",
@@ -392,8 +391,6 @@ pub fn[Msg, R] sheet(open? : Bool, side? : String, close_on_backdrop? : Bool, on
 
 pub fn[Msg, R] shortcut_sheet(entries? : @json.Json, open? : Bool, title? : String, on_dismiss? : () -> Unit, testid? : String, class? : String, key? : String) -> @Ui.ViewNode[Msg, R]
 
-pub fn[Msg, R] sidebar_shell(ArrayView[@UiKit.SidebarNavSection], @Ui.ViewNode[Msg, R], active_id? : String, design? : @TailwindTokens.DesignSystemSpec, on_select? : (String) -> Msg, extra_class? : String, key? : String) -> @Ui.ViewNode[Msg, R]
-
 pub fn[Msg, R] skeleton(variant? : String, testid? : String, class? : String, key? : String) -> @Ui.ViewNode[Msg, R]
 
 pub fn[Msg, R] slider(value~ : Double, on_change~ : (Double) -> Msg, min? : Double, max? : Double, step? : Double, disabled? : Bool, width? : Double, grow? : Bool, class? : String, key? : String, testid? : String, ref_? : @Ui.ElemRef[Unit], tooltip? : String) -> @Ui.ViewNode[Msg, R]
@@ -726,8 +723,6 @@ pub using @UiHostCore {type ResolvedRichRun}
 pub using @TailwindTokens {type RgbaColor}
 
 pub using @UiKitSkinCore {type SemanticPalette}
-
-pub using @UiKit {type SidebarNavSection}
 
 pub using @UiKitSkinCore {type Skin}
 

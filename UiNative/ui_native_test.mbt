@@ -474,21 +474,6 @@ test "rich_text encodes/decodes TextRun and ResolvedRichRun and kit_button forwa
     _ => fail("expected paragraph vnode")
   }
 
-  let btn : @Ui.ViewNode[String, @Ui.NoEnv] = @UiKit.button(
-    "+",
-    size="icon",
-    trailing="↗",
-    label_class="font-mono",
-    testid="kit-plus",
-  )
-  match btn.to_vnode() {
-    Element(props~, children~, ..) => {
-      assert_true(props.contains(("testid", Str("kit-plus"))))
-      assert_eq(children.length(), 2)
-    }
-    _ => fail("expected kit_button vnode")
-  }
-
   let gpu : @Ui.ViewNode[String, @Ui.NoEnv] = @UiNative.on_key_down(
     @UiNative.on_pointer_down(
       @UiNative.gpu_surface(

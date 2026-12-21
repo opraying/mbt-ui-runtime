@@ -17,7 +17,7 @@ priv enum KitTestMsg {
 }
 
 ///|
-test "UiKit components run interactively inside UiNativeReconciler with scoped DesignSystemSpec and data-state" {
+test "UiKitComponents facade runs interactively inside UiNativeReconciler with scoped DesignSystemSpec and data-state" {
   let hub = @UiNative.DeviceHub::new()
   let design_hub = @UiNative.DesignHub::new(
     design=@UiKitSkinBuiltin.default_skin().design(),
@@ -28,6 +28,8 @@ test "UiKit components run interactively inside UiNativeReconciler with scoped D
     dark=false,
   )
 
+  // Facade callbacks are `Unit`-returning; route them into the TEA root once mounted.
+  let send : Ref[(KitTestMsg) -> Unit] = Ref(fn(_) {  })
   let comp : @Ui.UiComp[Unit, KitTestModel, KitTestMsg, @Ui.NoEnv] = @Ui.UiComp::make(
     "UiKitIntegration",
     init=fn(ctx) {
@@ -50,42 +52,33 @@ test "UiKit components run interactively inside UiNativeReconciler with scoped D
       }
     },
     view=fn(_ctx, m) {
-      let root_ds = @UiKitSkinBuiltin.default_skin().design()
-      let preview_ds = @UiKitSkinBuiltin.cartridge().design()
       @UiNative.vstack([
-        @UiNative.with_testid(
-          @UiKit.button("Save", design=root_ds, on_press=Clicked, key="kit-btn"),
-          "kit-btn",
+        @UiKitComponents.button(
+          "Save",
+          on_press_msg=Clicked,
+          key="kit-btn",
+          testid="kit-btn",
         ),
-        @UiNative.with_testid(
-          @UiKit.input(
-            value=m.text,
-            placeholder="Type",
-            design=root_ds,
-            on_input=fn(s) { TextChanged(s) },
-            key="kit-input",
-          ),
-          "kit-input",
+        @UiKitComponents.input(
+          value=m.text,
+          placeholder="Type",
+          on_input=fn(s) { (send.val)(TextChanged(s)) },
+          key="kit-input",
+          testid="kit-input",
         ),
-        @UiNative.with_testid(
-          @UiKit.slider(
-            value=m.slider_val,
-            min=0.0,
-            max=100.0,
-            design=root_ds,
-            on_change=fn(v) { SliderChanged(v) },
-            key="kit-slider",
-          ),
-          "kit-slider",
+        @UiKitComponents.slider(
+          value=@Ui.Bind::of(m.slider_val, fn(v) {
+            (send.val)(SliderChanged(v))
+          }),
+          min=0.0,
+          max=100.0,
+          key="kit-slider",
+          testid="kit-slider",
         ),
-        @UiNative.with_testid(
-          @UiKit.switch_toggle(
-            checked=m.checked,
-            design=root_ds,
-            on_toggle=ToggleChecked,
-            key="kit-switch",
-          ),
-          "kit-switch",
+        @UiKitComponents.switch(
+          checked=@Ui.Bind::of(m.checked, fn(_) { (send.val)(ToggleChecked) }),
+          key="kit-switch",
+          testid="kit-switch",
         ),
         @UiNative.with_data_state(
           @UiNative.box(
@@ -99,28 +92,21 @@ test "UiKit components run interactively inside UiNativeReconciler with scoped D
             "idle"
           },
         ),
-        @UiKit.tabs(
-          [("scales", "Scales"), ("gallery", "Gallery")],
-          active=m.tab,
-          design=root_ds,
-          on_select=fn(t) { SelectTab(t) },
+        @UiKitComponents.tabs(
+          items=[("scales", "Scales"), ("gallery", "Gallery")],
+          active=@Ui.Bind::of(m.tab, fn(t) { (send.val)(SelectTab(t)) }),
         ),
         @UiNative.theme_scope("preview", testid="preview-scope", [
-          @UiKit.card(
-            [
-              @UiNative.with_testid(
-                @UiKit.button(
-                  "PreviewBtn",
-                  design=preview_ds,
-                  extra_class="",
-                  key="preview-btn",
-                ),
-                "preview-btn",
+          @UiKitComponents.card(
+            children=[
+              @UiKitComponents.button(
+                "PreviewBtn",
+                key="preview-btn",
+                testid="preview-btn",
               ),
             ],
-            design=preview_ds,
             title="Scoped",
-            extra_class="bg-card",
+            class="bg-card",
           ),
         ]),
         @UiNative.box(class="bg-card", testid="root-card", []),
@@ -136,6 +122,7 @@ test "UiKit components run interactively inside UiNativeReconciler with scoped D
     device=hub,
     design_hub~,
   )
+  send.val = fn(msg) { root.send(msg) }
 
   let btn_id = host.node_by_testid("kit-btn").unwrap()
   let input_id = host.node_by_testid("kit-input").unwrap()
@@ -148,7 +135,9 @@ test "UiKit components run interactively inside UiNativeReconciler with scoped D
 
   assert_eq(host.kind_of(btn_id), Some(@UiNative.NativeKind::RowButton))
   assert_eq(host.kind_of(input_id), Some(@UiNative.NativeKind::TextField))
-  assert_eq(host.kind_of(slider_id), Some(@UiNative.NativeKind::Slider))
+  // The facade slider is the self-drawn Styled slider (`styled_slider`), not
+  // the native slider widget.
+  assert_eq(host.kind_of(slider_id), Some(@UiNative.NativeKind::RowButton))
   assert_eq(host.kind_of(switch_id), Some(@UiNative.NativeKind::RowButton))
 
   // Interactive events dispatch cleanly

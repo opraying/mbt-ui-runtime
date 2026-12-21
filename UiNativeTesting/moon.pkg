@@ -13,7 +13,6 @@ import {
   "opraying/fabric/FabricStyle",
   "opraying/tailwind/Tailwind",
   "opraying/reactive/Reactive",
-  "opraying/ui-kit/UiKit",
   "opraying/ui-kit/UiKitAuthoring",
   "opraying/ui-kit/UiKitComponents",
   "opraying/ui-kit/UiKitReactive",

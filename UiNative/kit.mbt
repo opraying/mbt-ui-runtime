@@ -91,10 +91,3 @@ pub using @UiKitComponents {
   tree_view,
   dialog,
 }
-
-///|
-/// Workbench shells (not catalog components).
-pub using @UiKit {
-  type SidebarNavSection,
-  sidebar_shell,
-}
