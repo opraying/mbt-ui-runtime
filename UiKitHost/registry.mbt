@@ -26,7 +26,6 @@ priv struct TypedSignals {
   date_sigs : Map[String, @Reactive.Signal[@UiKitBehaviors.CalDate]]
   time_sigs : Map[String, @Reactive.Signal[@UiKitBehaviors.TimeOfDay]]
   str_arr_sigs : Map[String, @Reactive.Signal[Array[String]]]
-  otp_states : Map[String, @UiKitBehaviors.OtpState]
   term_sigs : Map[String, @Reactive.Signal[Array[@UiKitBehaviors.TerminalLine]]]
 }
 

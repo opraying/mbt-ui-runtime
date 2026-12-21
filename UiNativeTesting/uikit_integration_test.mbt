@@ -55,14 +55,13 @@ test "UiKitComponents facade runs interactively inside UiNativeReconciler with s
       @UiNative.vstack([
         @UiKitComponents.button(
           "Save",
-          on_press_msg=Clicked,
+          on_press=fn(_) { (send.val)(Clicked) },
           key="kit-btn",
           testid="kit-btn",
         ),
         @UiKitComponents.input(
-          value=m.text,
+          value=@Ui.Bind::of(m.text, fn(s) { (send.val)(TextChanged(s)) }),
           placeholder="Type",
-          on_input=fn(s) { (send.val)(TextChanged(s)) },
           key="kit-input",
           testid="kit-input",
         ),

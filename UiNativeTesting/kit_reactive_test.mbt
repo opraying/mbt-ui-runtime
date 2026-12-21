@@ -63,8 +63,8 @@ test "lazy_grid component mounts only windowed cells for 500 items" {
       config=cfg,
       viewport_width=fn() { 440.0 },
       viewport_height=fn() { 200.0 },
-      scroll_offset=Some(scroll_sig),
-      id="test-lg",
+      scroll_offset=@Ui.Bind::signal(scroll_sig),
+      testid="test-lg",
     )
   })
   let (host, root) = @UiNativeTesting.mount_root(comp, ())
@@ -76,7 +76,11 @@ test "lazy_grid component mounts only windowed cells for 500 items" {
 test "number_roller mounts keyed digit reels and updates translate-y on value change" {
   let sig = @Reactive.Signal::new(128)
   let comp = kit_view_root(fn() {
-    @UiKitComponents.number_roller(sig, prefix="$", id="demo-roller")
+    @UiKitComponents.number_roller(
+      value=@Ui.Bind::signal(sig),
+      prefix="$",
+      testid="demo-roller",
+    )
   })
   let (host, root) = @UiNativeTesting.mount_root(comp, ())
   let _ = host
@@ -132,14 +136,14 @@ test "emoji_picker & terminal_view mount, react, and dispose cleanly" {
       @UiKitComponents.emoji_picker(
         selected=@Ui.Bind::signal(selected_emoji),
         on_select=fn(g) { picked.val = g },
-        id="t-emoji",
+        testid="t-emoji",
       ),
       @UiKitComponents.terminal_view(
-        term_lines,
+        lines=@Ui.Bind::signal(term_lines),
         title="Holt Shell",
         on_command=fn(c, _) { ran_cmd.val = c },
         on_clear=fn(_) { cleared.val = true },
-        id="t-term",
+        testid="t-term",
       ),
     ])
   })
@@ -204,23 +208,27 @@ test "10 styled core components mount, react, and dispose cleanly on native+js" 
         confirm_label="Delete",
         cancel_label="Keep",
         destructive=true,
-        id="t-alert",
+        testid="t-alert",
       ),
-      @UiKitComponents.secure_field(pw, label="Password", id="t-sec"),
+      @UiKitComponents.secure_field(
+        value=@Ui.Bind::signal(pw),
+        label="Password",
+        testid="t-sec",
+      ),
       @UiKitComponents.number_input(
-        num,
+        value=@Ui.Bind::signal(num),
         min=Some(0.0),
         max=Some(100.0),
         step=5.0,
         label="Concurrency",
-        id="t-num",
+        testid="t-num",
       ),
       @UiKitComponents.collapsible(
         "Advanced Options",
         open=@Ui.Bind::signal(col_open),
         content=@UiNative.label("collapsible-body-marker"),
         subtitle="3 settings",
-        id="t-col",
+        testid="t-col",
       ),
       @UiKitComponents.carousel(
         [
@@ -231,7 +239,7 @@ test "10 styled core components mount, react, and dispose cleanly on native+js" 
         active_index=@Ui.Bind::signal(slide_idx),
         looping=true,
         show_dots=true,
-        id="t-car",
+        testid="t-car",
       ),
       @UiKitComponents.avatar_group(
         items=[
@@ -259,7 +267,7 @@ test "10 styled core components mount, react, and dispose cleanly on native+js" 
         aspect=@UiKitBehaviors.AspectRatio::Ratio16x9,
         width=160.0,
         children=[@UiNative.label("16:9 media")],
-        id="t-ar",
+        testid="t-ar",
       ),
       @UiKitComponents.menu_bar(
         menus=[
@@ -277,7 +285,7 @@ test "10 styled core components mount, react, and dispose cleanly on native+js" 
           ]),
         ],
         active_menu=@Ui.Bind::signal(menu_active),
-        id="t-mb",
+        testid="t-mb",
       ),
     ])
   })

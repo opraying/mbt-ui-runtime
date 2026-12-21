@@ -310,7 +310,7 @@ test "B-P1-NATIVE-02: UiNativeReconciler forwards role and aria-* attributes to 
         testid="a11y-sf",
       )
       let sec : @Ui.ViewNode[Unit, @Ui.NoEnv] = @UiKitSystem.secure_field(
-        value="secret",
+        initial="secret",
         testid="a11y-sec",
       )
       @UiNative.vstack([role_box, tf, sf, sec])

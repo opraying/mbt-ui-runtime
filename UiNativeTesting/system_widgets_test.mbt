@@ -16,6 +16,7 @@ priv struct SysDemoModel {
 
 ///|
 test "UiKitSystem portable native controls schedule without Tailwind visuals" {
+  let send : Ref[(SysDemoMsg) -> Unit] = Ref(fn(_) { () })
   let comp : @Ui.UiComp[Unit, SysDemoModel, SysDemoMsg, @Ui.NoEnv] = @Ui.UiComp::make(
     "SystemWidgetsDemo",
     init=fn(ctx) {
@@ -37,40 +38,36 @@ test "UiKitSystem portable native controls schedule without Tailwind visuals" {
         [
           @UiKitSystem.button(
             "Mini Action",
-            on_press=Pressed,
+            on_press=fn() { (send.val)(Pressed) },
             bezel=Push,
             size=Mini,
             testid="mac_mini",
           ),
           @UiKitSystem.button(
             "Large Glass",
-            on_press=Pressed,
+            on_press=fn() { (send.val)(Pressed) },
             bezel=Glass,
             size=Large,
             testid="mac_large",
           ),
-          @UiKitSystem.switch_toggle(
-            checked=m.enabled,
-            on_change=fn(v) { Toggled(v) },
+          @UiKitSystem.switch(
+            checked=@Ui.Bind::of(m.enabled, fn(v) { (send.val)(Toggled(v)) }),
             testid="ios_sw",
           ),
           @UiKitSystem.slider(
-            value=m.level,
-            on_change=fn(v) { Slid(v) },
+            value=@Ui.Bind::of(m.level, fn(v) { (send.val)(Slid(v)) }),
             min=0.0,
             max=1.0,
             testid="and_slider",
           ),
           @UiKitSystem.segmented(
             [("a", "Alpha"), ("b", "Beta")],
-            selected=m.tab,
-            on_change=fn(v) { Picked(v) },
+            selected=@Ui.Bind::of(m.tab, fn(v) { (send.val)(Picked(v)) }),
             testid="ios_seg",
           ),
           @UiKitSystem.checkbox(
             "GTK Check",
-            checked=m.enabled,
-            on_change=fn(v) { Toggled(v) },
+            checked=@Ui.Bind::of(m.enabled, fn(v) { (send.val)(Toggled(v)) }),
             testid="gtk_chk",
           ),
           @UiKitSystem.progress(value=m.level, testid="win_prog"),
@@ -79,6 +76,7 @@ test "UiKitSystem portable native controls schedule without Tailwind visuals" {
     },
   )
   let (host, root) = @UiNativeTesting.mount_root(comp, ())
+  send.val = fn(msg) { root.send(msg) }
   let mini_id = host.node_by_testid("mac_mini").unwrap()
   let large_id = host.node_by_testid("mac_large").unwrap()
   let ios_sw_id = host.node_by_testid("ios_sw").unwrap()

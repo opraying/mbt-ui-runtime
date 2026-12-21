@@ -532,7 +532,7 @@ test "B-P0-08-HOST: all 6 newly wired canonical actions and #55 handoff semantic
   assert_eq(reg.command(combo_id, "set_value", "Bet"), Ok("Bet"))
   assert_eq(reg.command(cmd_id, "set_value", "Open"), Ok("Open"))
   session.flush()
-  let combo_input = mock.node_by_testid("combo-q").unwrap()
+  let combo_input = mock.node_by_testid("combo-q-input").unwrap()
   assert_eq(mock.text_of(combo_input), "Bet")
   assert_eq(reg.drain_events(), [
     { node: combo_id, name: "query", args: [Str("Bet")], },

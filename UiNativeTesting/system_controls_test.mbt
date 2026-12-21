@@ -20,6 +20,7 @@ priv struct SystemCtrlModel {
 
 ///|
 test "UiNativeSystem emits single-pass TEA and extended OS-native controls" {
+  let send : Ref[(SystemCtrlMsg) -> Unit] = Ref(fn(_) { () })
   let comp : @Ui.UiComp[Unit, SystemCtrlModel, SystemCtrlMsg, @Ui.NoEnv] = @Ui.UiComp::make(
     "SystemControlsTest",
     init=fn(ctx) {
@@ -47,38 +48,35 @@ test "UiNativeSystem emits single-pass TEA and extended OS-native controls" {
       @UiNative.vstack([
         @UiKitSystem.button(
           "Save",
-          on_press=SysSaved,
+          on_press=fn() { (send.val)(SysSaved) },
           bezel=Glass,
           size=Small,
           tint=Blue,
           testid="sys-save",
         ),
-        @UiKitSystem.switch_toggle(
-          checked=m.enabled,
-          on_change=fn(v) { SysToggled(v) },
+        @UiKitSystem.switch(
+          checked=@Ui.Bind::of(m.enabled, fn(v) { (send.val)(SysToggled(v)) }),
           testid="sys-sw",
         ),
         @UiKitSystem.segmented(
           [("day", "Day"), ("week", "Week"), ("month", "Month")],
-          selected=m.tab,
-          on_change=fn(s) { SysPicked(s) },
+          selected=@Ui.Bind::of(m.tab, fn(s) { (send.val)(SysPicked(s)) }),
           testid="sys-seg",
         ),
-        @UiKitSystem.secure_field(value="secret", testid="sys-sec"),
+        @UiKitSystem.secure_field(initial="secret", testid="sys-sec"),
         @UiKitSystem.stepper(
-          value=m.count,
-          on_change=fn(v) { SysStepped(v) },
+          value=@Ui.Bind::of(m.count, fn(v) { (send.val)(SysStepped(v)) }),
           testid="sys-step",
         ),
         @UiKitSystem.date_picker(
-          epoch_ms=m.epoch_ms,
+          epoch_ms=@Ui.Bind::of(m.epoch_ms, fn(v) {
+            (send.val)(SysDatePicked(v))
+          }),
           mode=DateAndTime,
-          on_change=fn(v) { SysDatePicked(v) },
           testid="sys-date",
         ),
         @UiKitSystem.color_well(
-          hex=m.color,
-          on_change=fn(c) { SysColorPicked(c) },
+          hex=@Ui.Bind::of(m.color, fn(c) { (send.val)(SysColorPicked(c)) }),
           testid="sys-color",
         ),
         @UiKitSystem.glass_view(testid="sys-glass", children=[
@@ -88,6 +86,7 @@ test "UiNativeSystem emits single-pass TEA and extended OS-native controls" {
     },
   )
   let (host, root) = @UiNativeTesting.mount_root(comp, ())
+  send.val = fn(msg) { root.send(msg) }
   let save_id = host.node_by_testid("sys-save").unwrap()
   let sw_id = host.node_by_testid("sys-sw").unwrap()
   let seg_id = host.node_by_testid("sys-seg").unwrap()
@@ -130,51 +129,52 @@ test "UiNativeSystem supports optional Msg? = None and imperative callbacks" {
       @UiNative.vstack([
         @UiKitSystem.button(
           "Tap",
-          on_click=fn() { log.push("click") },
+          on_press=fn() { log.push("click") },
           testid="imp-btn",
         ),
         @UiKitSystem.button(
           "Disabled",
-          on_click=fn() { log.push("disabled-click") },
+          on_press=fn() { log.push("disabled-click") },
           disabled=true,
           testid="imp-btn-dis",
         ),
-        @UiKitSystem.switch_toggle(
-          checked=false,
-          on_toggle=fn(v) { log.push("sw:\{v}") },
+        @UiKitSystem.switch(
+          initial=false,
+          on_change=fn(v) { log.push("sw:\{v}") },
           testid="imp-sw",
         ),
         @UiKitSystem.checkbox(
           "Check",
-          checked=false,
-          on_toggle=fn(v) { log.push("chk:\{v}") },
+          initial=false,
+          on_change=fn(v) { log.push("chk:\{v}") },
           testid="imp-chk",
         ),
         @UiKitSystem.slider(
-          value=0.5,
+          initial=0.5,
           min=0.0,
           max=1.0,
-          on_value=fn(v) { log.push("sld:\{v}") },
+          on_change=fn(v) { log.push("sld:\{v}") },
           testid="imp-sld",
         ),
         @UiKitSystem.segmented(
           [("a", "A"), ("b", "B")],
-          selected="a",
-          on_select=fn(s) { log.push("seg:\{s}") },
+          initial="a",
+          on_change=fn(s) { log.push("seg:\{s}") },
           testid="imp-seg",
         ),
-        @UiKitSystem.popup_select(
+        @UiKitSystem.menu_button(
+          "X",
           [("x", "X"), ("y", "Y")],
-          on_pick=fn(s) { log.push("pop:\{s}") },
+          on_select=fn(s) { log.push("pop:\{s}") },
           testid="imp-pop",
         ),
         @UiKitSystem.text_field(
-          value="",
+          initial="",
           on_change=fn(s) { log.push("txt:\{s}") },
           testid="imp-txt",
         ),
         @UiKitSystem.search_field(
-          value="",
+          initial="",
           on_change=fn(s) { log.push("srch:\{s}") },
           testid="imp-srch",
         ),

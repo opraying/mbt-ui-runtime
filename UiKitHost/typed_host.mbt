@@ -320,7 +320,6 @@ fn[Node] ensure_typed(inst : KitInstance[Node]) -> TypedSignals {
         date_sigs: Map([]),
         time_sigs: Map([]),
         str_arr_sigs: Map([]),
-        otp_states: Map([]),
         term_sigs: Map([]),
       }
       inst.typed = Some(t)
@@ -463,21 +462,6 @@ fn[Node] inst_term_sig(
 }
 
 ///|
-fn[Node] inst_otp_state(inst : KitInstance[Node]) -> @UiKitBehaviors.OtpState {
-  let len = prop_int(inst.props, "length", default=6).max(1)
-  let alnum = prop_bool(inst.props, "alphanumeric")
-  let t = ensure_typed(inst)
-  match t.otp_states.get("otp") {
-    Some(st) if st.length == len && st.alphanumeric == alnum => st
-    _ => {
-      let st = @UiKitBehaviors.OtpState::new(length=len, alphanumeric=alnum)
-      t.otp_states.set("otp", st)
-      st
-    }
-  }
-}
-
-///|
 fn[Node] sync_typed_instance_signals(inst : KitInstance[Node]) -> Unit {
   guard inst.typed is Some(t) else { return }
   for key, sig in t.str_sigs {
@@ -539,14 +523,13 @@ fn[Node] render_typed_instance(
       Some(
         @UiKitAuthoring.segmented_control(
           segments=segs,
-          selected=sig,
+          selected=@Ui.Bind::signal(sig),
           on_change=fn(next) {
             props.set("selected", Str(next))
             reg.emit(id, "change", [Str(next)])
             bump_instance(inst)
           },
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -554,7 +537,7 @@ fn[Node] render_typed_instance(
       let sig = inst_int_sig(inst, "value")
       Some(
         @UiKitAuthoring.stepper_control(
-          sig,
+          value=@Ui.Bind::signal(sig),
           min=prop_int(props, "min", default=0),
           max=prop_int(props, "max", default=100),
           step=prop_int(props, "step", default=1),
@@ -564,8 +547,7 @@ fn[Node] render_typed_instance(
             reg.emit(id, "change", [Num(next.to_double())])
             bump_instance(inst)
           },
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -573,7 +555,7 @@ fn[Node] render_typed_instance(
       let sig = inst_num_sig(inst, "value")
       Some(
         @UiKitAuthoring.number_input(
-          sig,
+          value=@Ui.Bind::signal(sig),
           min=prop_num_opt(props, "min"),
           max=prop_num_opt(props, "max"),
           step=prop_num(props, "step", default=1.0),
@@ -584,8 +566,7 @@ fn[Node] render_typed_instance(
             reg.emit(id, "change", [Num(next)])
             bump_instance(inst)
           },
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -594,7 +575,7 @@ fn[Node] render_typed_instance(
       let rev_sig = inst_bool_sig(inst, "revealed")
       Some(
         @UiKitAuthoring.secure_field(
-          sig,
+          value=@Ui.Bind::signal(sig),
           label=prop_str(props, "label"),
           placeholder=prop_str(props, "placeholder"),
           disabled=prop_bool(props, "disabled"),
@@ -604,23 +585,27 @@ fn[Node] render_typed_instance(
             reg.emit(id, "change", [Str(next)])
             bump_instance(inst)
           },
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
     "OtpInput" => {
-      let st = inst_otp_state(inst)
+      let sig = inst_str_sig(inst, "value")
       Some(
         @UiKitAuthoring.otp_input(
-          st,
+          value=@Ui.Bind::signal(sig),
+          length=prop_int(props, "length", default=6),
+          alphanumeric=prop_bool(props, "alphanumeric"),
+          on_change=fn(code) {
+            props.set("value", Str(code))
+            reg.emit(id, "change", [Str(code)])
+          },
           on_complete=fn(code) {
             props.set("value", Str(code))
             reg.emit(id, "complete", [Str(code)])
             bump_instance(inst)
           },
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -628,15 +613,14 @@ fn[Node] render_typed_instance(
       let sig = inst_date_sig(inst, "selected")
       Some(
         @UiKitAuthoring.calendar_grid(
-          sig,
+          selected=@Ui.Bind::signal(sig),
           on_change=fn(d) {
             let iso = d.format_iso()
             props.set("selected", Str(iso))
             reg.emit(id, "change", [Str(iso)])
             bump_instance(inst)
           },
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -644,7 +628,7 @@ fn[Node] render_typed_instance(
       let sig = inst_date_sig(inst, "selected")
       Some(
         @UiKitAuthoring.date_picker(
-          sig,
+          selected=@Ui.Bind::signal(sig),
           on_change=fn(d) {
             let iso = d.format_iso()
             props.set("selected", Str(iso))
@@ -652,8 +636,7 @@ fn[Node] render_typed_instance(
             reg.emit(id, "change", [Str(iso)])
             bump_instance(inst)
           },
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -661,7 +644,7 @@ fn[Node] render_typed_instance(
       let sig = inst_time_sig(inst, "value")
       Some(
         @UiKitAuthoring.time_field(
-          sig,
+          value=@Ui.Bind::signal(sig),
           use_24h=prop_bool(props, "use_24h", default=true),
           on_change=fn(t) {
             let s = t.format_24h()
@@ -669,8 +652,7 @@ fn[Node] render_typed_instance(
             reg.emit(id, "change", [Str(s)])
             bump_instance(inst)
           },
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -678,15 +660,14 @@ fn[Node] render_typed_instance(
       let sig = inst_u32_sig(inst, "value")
       Some(
         @UiKitAuthoring.color_picker(
-          sig,
+          value=@Ui.Bind::signal(sig),
           swatches=prop_swatches(props),
           on_change=fn(u) {
             props.set("value", Num(u.to_double()))
             reg.emit(id, "change", [Num(u.to_double())])
             bump_instance(inst)
           },
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -701,8 +682,7 @@ fn[Node] render_typed_instance(
             reg.emit(id, "select", [Str(g)])
             bump_instance(inst)
           },
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -727,8 +707,7 @@ fn[Node] render_typed_instance(
             reg.emit(id, "cancel", [])
             refresh_instance(reg, inst)
           },
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -736,7 +715,7 @@ fn[Node] render_typed_instance(
       let sig = inst_term_sig(inst, "lines")
       Some(
         @UiKitAuthoring.terminal_view(
-          sig,
+          lines=@Ui.Bind::signal(sig),
           title=prop_str(props, "title", default="Terminal"),
           prompt=prop_str(props, "prompt", default="$"),
           placeholder=prop_str(props, "placeholder", default="Enter command..."),
@@ -750,8 +729,7 @@ fn[Node] render_typed_instance(
             reg.emit(id, "clear", [])
             bump_instance(inst)
           },
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -771,8 +749,7 @@ fn[Node] render_typed_instance(
             reg.emit(id, "change", [Num(idx.to_double())])
             bump_instance(inst)
           },
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -781,13 +758,12 @@ fn[Node] render_typed_instance(
       Some(
         @UiKitAuthoring.collapsing_header(
           prop_str(props, "title"),
-          sig,
+          scroll_offset=@Ui.Bind::signal(sig),
           subtitle=prop_str(props, "subtitle"),
           expanded_height=prop_num(props, "expanded_height", default=96.0),
           collapsed_height=prop_num(props, "collapsed_height", default=48.0),
           collapse_range=prop_num(props, "collapse_range", default=80.0),
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -812,8 +788,7 @@ fn[Node] render_typed_instance(
             reg.emit(id, "open_change", [Bool(v)])
             refresh_instance(reg, inst)
           },
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -827,8 +802,7 @@ fn[Node] render_typed_instance(
             reg.emit(id, "select", [Str(item_id)])
             bump_instance(inst)
           },
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -843,8 +817,7 @@ fn[Node] render_typed_instance(
           hide_root=prop_bool(props, "hide_root"),
           on_copy_path=fn(p, _) { reg.emit(id, "copy_path", [Str(p)]) },
           on_load_lazy=fn(p, _) { reg.emit(id, "load_lazy", [Str(p)]) },
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -862,8 +835,7 @@ fn[Node] render_typed_instance(
             reg.emit(id, "change", [Bool(v)])
             bump_instance(inst)
           },
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -871,14 +843,13 @@ fn[Node] render_typed_instance(
       let sig = inst_int_sig(inst, "value")
       Some(
         @UiKitAuthoring.number_roller(
-          sig,
+          value=@Ui.Bind::signal(sig),
           prefix=prop_str(props, "prefix"),
           suffix=prop_str(props, "suffix"),
           grouping=prop_bool(props, "grouping", default=true),
           slot_height=prop_num(props, "slot_height", default=28.0),
           font_size=prop_num(props, "font_size", default=22.0),
-          id=eff_id,
-          testid~,
+          testid=eff_id,
         ),
       )
     }
@@ -966,8 +937,26 @@ fn[Node] render_typed_instance(
       Some(
         @UiKitAuthoring.toggle_group(
           items=prop_items(props, "options"),
-          active=prop_str(props, "active", default=prop_str(props, "value")),
-          selected_ids=prop_str_array(props, "selected_ids"),
+          selected=@Ui.Bind::of(
+            {
+              let ids = prop_str_array(props, "selected_ids")
+              if ids.is_empty() {
+                let single = prop_str(
+                  props,
+                  "active",
+                  default=prop_str(props, "value"),
+                )
+                if single.is_empty() { [] } else { [single] }
+              } else {
+                ids
+              }
+            },
+            fn(next) {
+              if !next.is_empty() {
+                props.set("active", Str(next[0]))
+              }
+            },
+          ),
           disabled=prop_bool(props, "disabled"),
           fill=prop_bool(props, "fill"),
           on_toggle=fn(val) {
@@ -1000,10 +989,10 @@ fn[Node] render_typed_instance(
       Some(
         @UiKitAuthoring.combobox(
           options=prop_items(props, "options"),
-          query=prop_str(props, "query"),
+          query=@Ui.Bind::signal(inst_str_sig(inst, "query")),
           placeholder=prop_str(props, "placeholder", default="Search…"),
-          open=prop_bool(props, "open"),
-          selected=prop_str(props, "selected", default=prop_str(props, "value")),
+          open=@Ui.Bind::signal(inst_bool_sig(inst, "open")),
+          selected=@Ui.Bind::signal(inst_str_sig(inst, "selected")),
           on_query=fn(q) {
             props.set("query", Str(q))
             reg.emit(id, "query", [Str(q)])
@@ -1023,7 +1012,7 @@ fn[Node] render_typed_instance(
         @UiKitAuthoring.command_palette(
           open=@Ui.Bind::of(prop_bool(props, "open"), fn(_) { () }),
           commands=prop_command_items(props),
-          query=prop_str(props, "query"),
+          query=@Ui.Bind::signal(inst_str_sig(inst, "query")),
           placeholder=prop_str(
             props,
             "placeholder",
@@ -1054,9 +1043,9 @@ fn[Node] render_typed_instance(
         @UiKitAuthoring.data_table(
           columns=cols,
           rows~,
-          selected_id=prop_str(props, "selected_id"),
-          sort_column=prop_str(props, "sort_column"),
-          sort_dir=prop_str(props, "sort_dir"),
+          selected_id=@Ui.Bind::signal(inst_str_sig(inst, "selected_id")),
+          sort_column=@Ui.Bind::signal(inst_str_sig(inst, "sort_column")),
+          sort_dir=@Ui.Bind::signal(inst_str_sig(inst, "sort_dir")),
           on_sort=fn(col_id) { reg.emit(id, "sort", [Str(col_id)]) },
           on_select=fn(row_id) {
             props.set("selected_id", Str(row_id))
@@ -1072,7 +1061,15 @@ fn[Node] render_typed_instance(
       Some(
         @UiKitAuthoring.tree_view(
           rows=prop_tree_rows(props),
-          selected_id=prop_str(props, "selected_id"),
+          selected=@Ui.Bind::of(
+            {
+              let s = prop_str(props, "selected_id")
+              if s.is_empty() { None } else { Some(s) }
+            },
+            fn(next) {
+              props.set("selected_id", Str(next.unwrap_or("")))
+            },
+          ),
           on_toggle=fn(row_id) { reg.emit(id, "toggle", [Str(row_id)]) },
           on_select=fn(row_id) {
             props.set("selected_id", Str(row_id))
