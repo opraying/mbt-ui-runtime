@@ -650,12 +650,7 @@ fn[Node] flatten_rendered_memo(
                   )
                 None =>
                   if attr_key == "class" {
-                    Some(
-                      (
-                        "class",
-                        fn() { Some(ClassName(compute())) },
-                      ),
-                    )
+                    Some(("class", fn() { Some(ClassName(compute())) }))
                   } else if attr_key != "disabled" &&
                     attr_key != "placeholder" &&
                     @UiHostCore.map_custom_html_attr(attr_key) is Some(_) {

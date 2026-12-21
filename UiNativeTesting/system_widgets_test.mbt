@@ -120,6 +120,7 @@ test "UiKitSystem portable native controls schedule without Tailwind visuals" {
   assert_eq(root.model().tab, "b")
   root.dispose()
 }
+
 ///|
 /// Platform modules (`UiKitMacos`, `UiKitIos`, …) can be imported on every
 /// platform; off their own platform their native controls render nothing.

@@ -192,7 +192,7 @@ priv struct SlotTrackHost {
 ///|
 impl @ui_core_guest.ComponentHost for SlotTrackHost with fn create(self, _tag) {
   let id = self.ui.session().create_node(VStack)
-  self.comps.add(id)
+  self.comps.insert(id)
   Ok(id)
 }
 
