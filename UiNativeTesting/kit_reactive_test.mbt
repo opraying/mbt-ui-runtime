@@ -49,7 +49,7 @@ test "lazy_grid component mounts only windowed cells for 500 items" {
     items.push(i)
   }
   let scroll_sig = @Reactive.Signal::new(0.0)
-  let cfg = @UiKitReactive.LazyGridConfig::new(
+  let cfg = @UiKitBehaviors.LazyGridConfig::new(
     columns=4,
     col_spacing=8.0,
     row_spacing=8.0,
@@ -57,7 +57,7 @@ test "lazy_grid component mounts only windowed cells for 500 items" {
     overscan=60.0,
   )
   let comp = kit_view_root(fn() {
-    @UiKitReactive.lazy_grid(
+    @UiKitComponents.lazy_grid(
       fn() { items },
       render=fn(n, _idx) { @UiNative.label("Item \{n}") },
       config=cfg,
@@ -256,7 +256,7 @@ test "10 styled core components mount, react, and dispose cleanly on native+js" 
         testid="t-link-dis",
       ),
       @UiKitComponents.aspect_ratio_box(
-        aspect=@UiKitReactive.AspectRatio::Ratio16x9,
+        aspect=@UiKitBehaviors.AspectRatio::Ratio16x9,
         width=160.0,
         children=[@UiNative.label("16:9 media")],
         id="t-ar",

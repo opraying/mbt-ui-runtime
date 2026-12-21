@@ -217,7 +217,7 @@ fn host_catalog() -> @UiKitAuthoring.ComponentRegistry {
 /// A fresh registry holding every built-in catalog entry (core + widgets).
 pub fn host_catalog_registry() -> @UiKitAuthoring.ComponentRegistry {
   let r = @UiKitComponents.catalog_registry()
-  @UiKitComponents.add_all(r, @UiKitWidgets.widget_bag_defs())
+  @UiKitComponents.add_all(r, [@UiKitIcons.icon_bag_def()])
   r
 }
 
