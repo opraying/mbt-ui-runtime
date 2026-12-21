@@ -737,7 +737,7 @@ fn pilot_native_app(
         ),
         @UiKitAuthoring.dialog(
           h.el("ui:vstack").to_node(),
-          open=model.open,
+          open=@Ui.Bind::signal(model.open),
           testid="p-dlg",
         ),
       ])

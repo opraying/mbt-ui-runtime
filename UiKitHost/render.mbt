@@ -133,7 +133,7 @@ fn[Node] render_kit_instance(
     "Dialog" =>
       @UiKitAuthoring.dialog(
         h.el("ui:vstack").to_node(),
-        open=inst_bool_sig(inst, "open"),
+        open=@Ui.Bind::signal(inst_bool_sig(inst, "open")),
         on_close=fn(_) {
           props.set("open", Bool(false))
           reg.emit(id, "dismiss", [])

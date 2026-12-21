@@ -665,7 +665,7 @@ fn[Node] render_typed_instance(
           label=prop_str(props, "label"),
           placeholder=prop_str(props, "placeholder"),
           disabled=prop_bool(props, "disabled"),
-          revealed=rev_sig,
+          revealed=@Ui.Bind::signal(rev_sig),
           on_change=fn(next) {
             props.set("value", Str(next))
             reg.emit(id, "change", [Str(next)])
@@ -761,7 +761,7 @@ fn[Node] render_typed_instance(
       let sig = inst_str_sig(inst, "selected")
       Some(
         @UiKitAuthoring.emoji_picker(
-          selected=sig,
+          selected=@Ui.Bind::signal(sig),
           placeholder=prop_str(props, "placeholder", default="Search emoji..."),
           on_select=fn(g) {
             props.set("selected", Str(g))
@@ -777,7 +777,7 @@ fn[Node] render_typed_instance(
       let sig = inst_bool_sig(inst, "open")
       Some(
         @UiKitAuthoring.alert_dialog(
-          open=sig,
+          open=@Ui.Bind::signal(sig),
           title=prop_str(props, "title", default="Alert"),
           description=prop_str(props, "description"),
           confirm_label=prop_str(props, "confirm_label", default="Confirm"),
@@ -830,7 +830,7 @@ fn[Node] render_typed_instance(
       Some(
         @UiKitAuthoring.carousel(
           slides,
-          active_index=sig,
+          active_index=@Ui.Bind::signal(sig),
           looping=prop_bool(props, "looping", default=true),
           show_dots=prop_bool(props, "show_dots", default=true),
           on_change=fn(idx, _) {
@@ -869,7 +869,7 @@ fn[Node] render_typed_instance(
       }
       Some(
         @UiKitAuthoring.hover_card(
-          open=sig,
+          open=@Ui.Bind::signal(sig),
           trigger=h.el("ui:vstack").to_node(),
           title=prop_str(props, "title"),
           description=prop_str(props, "description"),
@@ -889,7 +889,7 @@ fn[Node] render_typed_instance(
       Some(
         @UiKitAuthoring.menu_bar(
           prop_menubar_menus(props),
-          active_menu=sig,
+          active_menu=@Ui.Bind::signal(sig),
           on_select=fn(item_id, _) {
             reg.emit(id, "select", [Str(item_id)])
             bump_instance(inst)
@@ -904,7 +904,7 @@ fn[Node] render_typed_instance(
       Some(
         @UiKitAuthoring.object_inspector(
           empty_object_value,
-          expanded=sig,
+          expanded=@Ui.Bind::signal(sig),
           query=prop_str(props, "query"),
           limit=prop_int(props, "limit", default=200),
           hide_root=prop_bool(props, "hide_root"),
@@ -920,7 +920,7 @@ fn[Node] render_typed_instance(
       Some(
         @UiKitAuthoring.collapsible(
           prop_str(props, "title"),
-          open=sig,
+          open=@Ui.Bind::signal(sig),
           content=h.el("ui:vstack").to_node(),
           subtitle=prop_str(props, "subtitle"),
           disabled=prop_bool(props, "disabled"),
@@ -970,7 +970,7 @@ fn[Node] render_typed_instance(
     "Popover" =>
       Some(
         @UiKitAuthoring.popover(
-          open_sig=inst_bool_sig(inst, "open"),
+          open=@Ui.Bind::signal(inst_bool_sig(inst, "open")),
           class=prop_str(props, "class"),
           testid~,
         ),
@@ -979,7 +979,7 @@ fn[Node] render_typed_instance(
       Some(
         @UiKitAuthoring.tooltip(
           text=prop_str(props, "text", default=prop_str(props, "label")),
-          open=prop_bool(props, "open", default=true),
+          open=@Ui.Bind::of(prop_bool(props, "open", default=true), fn(_) { () }),
           class=prop_str(props, "class"),
           testid~,
         ),
@@ -987,7 +987,7 @@ fn[Node] render_typed_instance(
     "Checkbox" =>
       Some(
         @UiKitAuthoring.checkbox(
-          checked_sig=inst_bool_sig(inst, "checked"),
+          checked=@Ui.Bind::signal(inst_bool_sig(inst, "checked")),
           label=prop_str(props, "label", default="Option"),
           disabled=prop_bool(props, "disabled"),
           on_change=fn(next) {
@@ -1003,7 +1003,7 @@ fn[Node] render_typed_instance(
       Some(
         @UiKitAuthoring.radio_group(
           options=prop_json_pairs(props, "options"),
-          value_sig=inst_str_sig(inst, "value"),
+          value=@Ui.Bind::signal(inst_str_sig(inst, "value")),
           direction=prop_str(props, "direction", default="vertical"),
           disabled=prop_bool(props, "disabled"),
           on_change=fn(val) {
@@ -1018,7 +1018,7 @@ fn[Node] render_typed_instance(
     "TextArea" =>
       Some(
         @UiKitAuthoring.text_area(
-          value_sig=inst_str_sig(inst, "value"),
+          value=@Ui.Bind::signal(inst_str_sig(inst, "value")),
           placeholder=prop_str(props, "placeholder"),
           disabled=prop_bool(props, "disabled"),
           on_input=fn(val) {
@@ -1049,7 +1049,7 @@ fn[Node] render_typed_instance(
     "Pagination" =>
       Some(
         @UiKitAuthoring.pagination(
-          page_sig=inst_int_sig(inst, "page", default=1),
+          page=@Ui.Bind::signal(inst_int_sig(inst, "page", default=1)),
           total_pages=prop_int(props, "total_pages", default=1),
           disabled=prop_bool(props, "disabled"),
           prev_label=prop_str(props, "prev_label", default="Prev"),
@@ -1088,7 +1088,7 @@ fn[Node] render_typed_instance(
     "CommandPalette" =>
       Some(
         @UiKitAuthoring.command_palette(
-          open=prop_bool(props, "open"),
+          open=@Ui.Bind::of(prop_bool(props, "open"), fn(_) { () }),
           commands=prop_command_items(props),
           query=prop_str(props, "query"),
           placeholder=prop_str(

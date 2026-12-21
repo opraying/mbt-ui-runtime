@@ -130,7 +130,7 @@ test "emoji_picker & terminal_view mount, react, and dispose cleanly" {
   let comp = kit_view_root(fn() {
     @UiNative.vstack([
       @UiKitComponents.emoji_picker(
-        selected=selected_emoji,
+        selected=@Ui.Bind::signal(selected_emoji),
         on_select=fn(g) { picked.val = g },
         id="t-emoji",
       ),
@@ -198,7 +198,7 @@ test "10 styled core components mount, react, and dispose cleanly on native+js" 
         testid="t-sheet",
       ),
       @UiKitComponents.alert_dialog(
-        open=alert_open,
+        open=@Ui.Bind::signal(alert_open),
         title="Delete workspace?",
         description="This action cannot be undone.",
         confirm_label="Delete",
@@ -217,7 +217,7 @@ test "10 styled core components mount, react, and dispose cleanly on native+js" 
       ),
       @UiKitComponents.collapsible(
         "Advanced Options",
-        open=col_open,
+        open=@Ui.Bind::signal(col_open),
         content=@UiNative.label("collapsible-body-marker"),
         subtitle="3 settings",
         id="t-col",
@@ -228,7 +228,7 @@ test "10 styled core components mount, react, and dispose cleanly on native+js" 
           @UiNative.label("slide-one-marker"),
           @UiNative.label("slide-two-marker"),
         ],
-        active_index=slide_idx,
+        active_index=@Ui.Bind::signal(slide_idx),
         looping=true,
         show_dots=true,
         id="t-car",
@@ -266,7 +266,7 @@ test "10 styled core components mount, react, and dispose cleanly on native+js" 
             @UiKitBehaviors.menu_item("copy", "Copy", shortcut="Cmd+C"),
           ]),
         ],
-        active_menu=menu_active,
+        active_menu=@Ui.Bind::signal(menu_active),
         id="t-mb",
       ),
     ])
