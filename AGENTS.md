@@ -7,8 +7,8 @@ Module `opraying/ui-runtime` (`supported_targets = "native+js"`): portable, zero
 | Path | Role |
 | --- | --- |
 | `HostDriverCore/`, `UiHost/`, `HostGuestUi/`, `HostTesting/`, `HostSsr/` | Target-neutral retained host session, driver traits, guest bridge, testing mock, and SSR |
-| `UiNative/`, `UiNativeReconciler/` | Declarative view DSL (`UiNative`) and LIS keyed reconciler (`UiNativeReconciler`) |
-| `UiKitHost/`, `UiKitGuest/`, `UiNativePlugins/` | Component registry, guest adapter, and multi-window plugin installer (`PluginBundle`) |
+| `UiNative/`, `UiNativeReconciler/` | Layout & base view primitives DSL (`UiNative` — zero re-exported `UiKitComponents` facade; `UiNative/kit.mbt` removed in v12) and LIS keyed reconciler (`UiNativeReconciler`, incl. `dyn_attr` `ui_prop:*`/`ui_num:*`) |
+| `UiKitHost/`, `UiKitGuest/`, `UiNativePlugins/` | Bare-`<Name>` component registry (80 specs), guest adapter, and multi-window plugin installer (`PluginBundle`) |
 | `UiNativeTesting/`, `UiNativeSsr/`, `UiNativeCaps/` | Headless craft verification, SSR adapter, and capability session wiring |
 | `scripts/` | `ci.sh` check and test gate for `native` and `js` |
 
