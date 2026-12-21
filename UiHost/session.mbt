@@ -82,6 +82,11 @@ pub struct HostNode[Node] {
   priv mut last_style_epoch : UInt64
   priv mut last_passthrough_inherited : @FabricStyle.InheritedContext?
   priv mut portal_boundary : Bool
+  /// `position: fixed` container laid out as its own root against the viewport.
+  priv mut fixed_root : Bool
+  /// The host moved this node's view into its window-level top layer.
+  priv mut top_layer_hoisted : Bool
+  priv mut last_fixed_viewport : (Double, Double)?
   priv leaf_measure_cache : Array[(Double, Double, Double, Double)]
   priv mut lm0_ew : Double
   priv mut lm0_eh : Double
@@ -635,6 +640,9 @@ fn[Node] UiHostSession::new_internal(
     last_style_epoch: 0UL,
     last_passthrough_inherited: None,
     portal_boundary: false,
+    fixed_root: false,
+    top_layer_hoisted: false,
+    last_fixed_viewport: None,
     leaf_measure_cache: [],
     lm0_ew: 0.0 / 0.0,
     lm0_eh: 0.0 / 0.0,
@@ -2481,6 +2489,9 @@ pub fn[Node] UiHostSession::create_host_node(
     last_style_epoch: 0UL,
     last_passthrough_inherited: None,
     portal_boundary: false,
+    fixed_root: false,
+    top_layer_hoisted: false,
+    last_fixed_viewport: None,
     leaf_measure_cache: [],
     lm0_ew: 0.0 / 0.0,
     lm0_eh: 0.0 / 0.0,

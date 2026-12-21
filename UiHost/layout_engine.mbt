@@ -85,6 +85,8 @@ priv struct LayoutEngine[Node] {
   active_frame_anims : Map[Int32, FrameAnim[Node]]
   pending_layout_reports : Array[(HostNode[Node], @Taffy.Rect)]
   mut layout_pass_count : Int32
+  /// Live `position: fixed` roots, revisited whenever the viewport changes.
+  fixed_roots : Map[Int32, HostNode[Node]]
 }
 
 ///|
@@ -125,6 +127,7 @@ fn[Node] LayoutEngine::new(
     active_frame_anims: Map([]),
     pending_layout_reports: [],
     layout_pass_count: 0,
+    fixed_roots: Map([]),
   }
 }
 
@@ -505,6 +508,12 @@ fn[Node] detach_layout_node(
   live.last_scroll_safe_insets = None
   live.last_scroll_scale = 0.0
   live.last_popover_size = None
+  if live.fixed_root {
+    engine.fixed_roots.remove(live.id)
+  }
+  live.fixed_root = false
+  live.top_layer_hoisted = false
+  live.last_fixed_viewport = None
   clear_leaf_measure_cache(live)
   live.leaf_baseline_cache = None
   engine.children_dirty = true
@@ -843,6 +852,9 @@ fn[Node] sync_style_node(
         )
         engine.tree.set_style(lid, style)
         live.style_dirty = false
+        if node_wants_fixed_root(live) != live.fixed_root {
+          set_fixed_root(engine, live, !live.fixed_root)
+        }
       }
       if live.content_dirty || invalidate_leaf_cache {
         clear_leaf_measure_cache(live)
@@ -1571,6 +1583,9 @@ fn[Node] parent_screen_origin(live : HostNode[Node]) -> (Double, Double) {
       }
       None => ()
     }
+    if p.top_layer_hoisted {
+      break
+    }
     at = p.parent
   }
   (ax, ay)
@@ -1591,6 +1606,9 @@ fn[Node] parent_abs_origin(live : HostNode[Node]) -> (Double, Double) {
         ay += f.y
       }
       None => ()
+    }
+    if p.top_layer_hoisted {
+      break
     }
     at = p.parent
   }
@@ -1622,6 +1640,20 @@ fn[Node] apply_rounded_frames_direct(
   for live in nodes {
     match live.layout_id {
       Some(lid) => {
+        if live.fixed_root {
+          layout_fixed_subpass(
+            host, engine, live, lid, vw, vh, scale, safe_insets, layout_anim, measure_fn,
+            force_emit,
+          )
+          continue
+        }
+        if live.top_layer_hoisted {
+          // No longer `position: fixed`: hand the view back to its parent and
+          // force a parent-relative frame.
+          ignore((host.set_top_layer)(live.node, false))
+          live.top_layer_hoisted = false
+          live.last_parent_ox = 0.0 / 0.0
+        }
         let origin_same = !live.last_parent_ox.is_nan() &&
           @Taffy.same_snap(
             live.last_parent_ox,
@@ -2412,6 +2444,276 @@ fn[Node] layout_popover_subpass(
 }
 
 ///|
+/// A `position: fixed` container is laid out as its own root against the
+/// viewport (the CSS initial containing block) rather than against the nearest
+/// scroll / content root, like a popover's content. Leaves, scrolls and popovers
+/// keep the in-tree out-of-flow placement.
+fn[Node] node_wants_fixed_root(live : HostNode[Node]) -> Bool {
+  if !live.kind.is_container() || live.kind == Scroll || live.kind == Popover {
+    return false
+  }
+  match live.resolved_layout {
+    Some(rl) => rl.position == Fixed
+    None => false
+  }
+}
+
+///|
+/// Move `live`'s layout children between its in-tree node and a separate
+/// viewport-rooted layout node.
+fn[Node] set_fixed_root(
+  engine : LayoutEngine[Node],
+  live : HostNode[Node],
+  on : Bool,
+) -> Unit {
+  guard live.layout_id is Some(lid) else { return }
+  if on {
+    let sub = engine.tree.new_leaf(@Taffy.LayoutStyle::default())
+    engine.tree.set_children(lid, [])
+    live.sub_layout_id = Some(sub)
+    live.fixed_root = true
+    engine.fixed_roots[live.id] = live
+    sync_layout_children(engine, sub, live.children)
+  } else {
+    match live.sub_layout_id {
+      Some(sub) => {
+        engine.tree.set_children(sub, [])
+        engine.tree.remove(sub)
+      }
+      None => ()
+    }
+    live.sub_layout_id = None
+    live.fixed_root = false
+    engine.fixed_roots.remove(live.id)
+    sync_layout_children(engine, lid, live.children)
+  }
+  live.last_fixed_viewport = None
+  live.last_parent_ox = 0.0 / 0.0
+  mark_node_layout_dirty(live)
+  engine.needs_layout = true
+}
+
+///|
+/// Definite size of a fixed box on one axis: explicit length / percent of the
+/// viewport, else stretched between two resolved insets, else shrink-to-fit.
+fn fixed_axis_size(
+  dim : @Taffy.Dimension,
+  axis : Double,
+  start : Double?,
+  end : Double?,
+) -> Double? {
+  match dim {
+    Length(v) => Some(v.max(0.0))
+    Percent(p) => Some((p * axis).max(0.0))
+    _ =>
+      match (start, end) {
+        (Some(a), Some(b)) => Some((axis - a - b).max(0.0))
+        _ => None
+      }
+  }
+}
+
+///|
+/// Lay out a `position: fixed` root against the viewport and emit its frame.
+/// When the host hoists the view into its top layer the frame is in window
+/// coordinates; otherwise it is made relative to the parent's on-screen origin.
+fn[Node] layout_fixed_subpass(
+  host : @HostDriverCore.HostOps[Node],
+  engine : LayoutEngine[Node],
+  live : HostNode[Node],
+  lid : @Taffy.NodeId,
+  vw : Double,
+  vh : Double,
+  scale : Double,
+  safe_insets : @UiHostCore.Insets,
+  layout_anim : @UiHostCore.LayoutAnimationConfig?,
+  measure_fn : (
+    @Taffy.LayoutInput,
+    @Taffy.NodeId,
+    @Taffy.LeafContext?,
+    @Taffy.LayoutStyle,
+  ) -> @Taffy.LayoutOutput,
+  force_emit : Bool,
+) -> Unit {
+  guard live.sub_layout_id is Some(sub_lid) else { return }
+  let had_desc_dirty = live.descendant_layout_dirty
+  live.descendant_layout_dirty = false
+  let sub_stale = engine.tree.dirty(sub_lid) || engine.tree.stale(sub_lid)
+  let relayout = force_emit ||
+    sub_stale ||
+    had_desc_dirty ||
+    live.last_fixed_viewport != Some((vw, vh)) ||
+    live.last_frame is None
+  let rl = match live.resolved_layout {
+    Some(s) => s
+    None => fabric_base_layout(live)
+  }
+  let hidden = rl.display == DisplayNone
+  let l = @Taffy.inset_resolve(rl.inset.left, Some(vw))
+  let r = @Taffy.inset_resolve(rl.inset.right, Some(vw))
+  let t = @Taffy.inset_resolve(rl.inset.top, Some(vh))
+  let b = @Taffy.inset_resolve(rl.inset.bottom, Some(vh))
+  let explicit_w = fixed_axis_size(rl.width, vw, l, r)
+  let explicit_h = fixed_axis_size(rl.height, vh, t, b)
+  let max_w = (vw - l.unwrap_or(0.0) - r.unwrap_or(0.0)).max(0.0)
+  let max_h = (vh - t.unwrap_or(0.0) - b.unwrap_or(0.0)).max(0.0)
+  let base_style : @Taffy.LayoutStyle = {
+    ..rl,
+    display: if hidden {
+      Flex
+    } else {
+      rl.display
+    },
+    width: match explicit_w {
+      Some(w) => Length(w)
+      None => Auto
+    },
+    height: match explicit_h {
+      Some(h) => Length(h)
+      None => Auto
+    },
+    margin: @Taffy.Edges::zero(),
+    position: Relative,
+    inset: @Taffy.InsetEdges::auto(),
+  }
+  if relayout && !hidden {
+    engine.tree.set_style(sub_lid, base_style)
+    let avail : @Taffy.SizeSpace = {
+      width: match explicit_w {
+        Some(w) => Definite(w)
+        None => MaxContent
+      },
+      height: match explicit_h {
+        Some(h) => Definite(h)
+        None => MaxContent
+      },
+    }
+    ignore(engine.tree.compute_layout_with_measure(sub_lid, avail, measure_fn))
+    post_adjust_tree(engine, live.children, measure_fn, force=force_emit)
+    let nat = engine.tree.unrounded_layout(sub_lid)
+    let over_w = explicit_w is None && nat.width > max_w
+    let over_h = explicit_h is None && nat.height > max_h
+    if over_w || over_h {
+      let cw = if over_w { max_w } else { nat.width }
+      let ch = if over_h { max_h } else { nat.height }
+      engine.tree.set_style(sub_lid, {
+        ..base_style,
+        width: Length(cw),
+        height: Length(ch),
+      })
+      ignore(
+        engine.tree.compute_layout_with_measure(
+          sub_lid,
+          @Taffy.SizeSpace::definite(width=cw, height=ch),
+          measure_fn,
+        ),
+      )
+      post_adjust_tree(engine, live.children, measure_fn, force=true)
+    }
+  }
+  let box_ = engine.tree.unrounded_layout(sub_lid)
+  let fw = if hidden {
+    0.0
+  } else {
+    @Taffy.round_points_to_device(box_.width.max(0.0), scale)
+  }
+  let fh = if hidden {
+    0.0
+  } else {
+    @Taffy.round_points_to_device(box_.height.max(0.0), scale)
+  }
+  let fx = @Taffy.round_points_to_device(
+    match l {
+      Some(x) => x
+      None =>
+        match r {
+          Some(rr) => vw - rr - fw
+          None => 0.0
+        }
+    },
+    scale,
+  )
+  let fy = @Taffy.round_points_to_device(
+    match t {
+      Some(y) => y
+      None =>
+        match b {
+          Some(bb) => vh - bb - fh
+          None => 0.0
+        }
+    },
+    scale,
+  )
+  if !live.top_layer_hoisted {
+    live.top_layer_hoisted = (host.set_top_layer)(live.node, true)
+  }
+  let (bx, by) = if live.top_layer_hoisted {
+    (fx, fy)
+  } else {
+    let (px, py) = parent_screen_origin(live)
+    (fx - px, fy - py)
+  }
+  let next = @Taffy.Rect::new(x=bx, y=by, w=fw, h=fh)
+  let is_first_frame = live.last_frame is None
+  let frame_changed = match live.last_frame {
+    Some(pf) => pf.x != bx || pf.y != by || pf.w != fw || pf.h != fh
+    None => true
+  }
+  if frame_changed {
+    live.last_frame = Some(next)
+    live.natural_frame = Some(next)
+    if !engine.active_frame_anims.is_empty() {
+      engine.active_frame_anims.remove(live.id)
+    }
+    apply_node_frame(host, live, bx, by, fw, fh)
+    if is_first_frame && !engine.reduce_motion {
+      match (host.motion, node_presence_enter_spec(live.props)) {
+        (Some(m), Some((fx_, ptr_opt))) => {
+          let enter_tr = ptr_opt.unwrap_or(
+            resolve_node_frame_transition(engine, live, layout_anim).unwrap_or(
+              @UiHostCore.anim_timing(duration_ms=200.0, easing=EaseOut),
+            ),
+          )
+          (m.animate_presence_enter)(live.node, fx_, enter_tr)
+        }
+        _ => ()
+      }
+    }
+  }
+  if live.has_events || live.layout_listener is Some(_) {
+    let report_same = match live.last_reported_layout {
+      Some(lr) => lr.x == bx && lr.y == by && lr.w == fw && lr.h == fh
+      None => false
+    }
+    if !report_same {
+      live.last_reported_layout = Some(next)
+      engine.pending_layout_reports.push((live, next))
+    }
+  }
+  live.last_fixed_viewport = Some((vw, vh))
+  engine.tree.emitted(lid)
+  if !hidden && (relayout || frame_changed) {
+    apply_rounded_frames_direct(
+      host,
+      engine,
+      live.children,
+      0.0,
+      0.0,
+      fx,
+      fy,
+      vw,
+      vh,
+      scale,
+      safe_insets,
+      layout_anim,
+      measure_fn,
+      force_emit || relayout,
+    )
+    engine.tree.emitted(sub_lid)
+  }
+}
+
+///|
 fn[Node] run_layout_pass(
   host : @HostDriverCore.HostOps[Node],
   engine : LayoutEngine[Node],
@@ -2450,6 +2752,11 @@ fn[Node] run_layout_pass(
   engine.last_scale = scale
   engine.last_safe_insets = safe_insets
   engine.needs_layout = false
+  if (viewport_changed || safe_changed) && !engine.fixed_roots.is_empty() {
+    for _, f in engine.fixed_roots {
+      mark_node_layout_dirty(f)
+    }
+  }
   let layout_anim = engine.pending_layout_anim
   engine.pending_layout_anim = None
   if full_pass {
@@ -3663,7 +3970,9 @@ fn[Node] sync_all_layout_children(
       if live.kind.is_container() {
         if live.layout_children_dirty {
           live.layout_children_dirty = false
-          let parent_lid = if live.kind == Scroll || live.kind == Popover {
+          let parent_lid = if live.kind == Scroll ||
+            live.kind == Popover ||
+            live.fixed_root {
             live.sub_layout_id
           } else {
             live.layout_id

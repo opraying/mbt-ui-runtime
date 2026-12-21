@@ -100,6 +100,13 @@ pub struct HostOps[Node] {
   set_scroll_offset : (Node, Double, Double) -> Unit
   bring_to_front : (Node, Node) -> Unit
   set_popover_frame : (Node, Double, Double) -> Unit
+  /// Move a `position: fixed` node's native view into (`true`) or out of
+  /// (`false`) a window-level top layer above all other content, so ancestor
+  /// clips and stacking no longer apply. Returns `true` when the host did so;
+  /// the layout engine then reports that node's frame in window coordinates.
+  /// Hosts without a top layer return `false` (the default) and keep
+  /// parent-relative frames.
+  set_top_layer : (Node, Bool) -> Bool
   apply_visuals : (Node, @FabricStyle.NodeVisuals, @FabricStyle.VisualPatch) -> Unit
   apply_layout : (Node, @Taffy.LayoutStyle?) -> Unit
   set_tracked_states : (Node, UInt32) -> Unit
@@ -141,6 +148,7 @@ pub fn[Node] HostOps::make(
   set_scroll_offset? : (Node, Double, Double) -> Unit,
   bring_to_front? : (Node, Node) -> Unit,
   set_popover_frame? : (Node, Double, Double) -> Unit,
+  set_top_layer? : (Node, Bool) -> Bool,
   apply_visuals? : (Node, @FabricStyle.NodeVisuals, @FabricStyle.VisualPatch) -> Unit,
   apply_layout? : (Node, @Taffy.LayoutStyle?) -> Unit,
   set_tracked_states? : (Node, UInt32) -> Unit,
@@ -182,6 +190,7 @@ pub fn[Node] HostOps::make(
     set_scroll_offset: set_scroll_offset.unwrap_or(fn(_node, _x, _y) { () }),
     bring_to_front: bring_to_front.unwrap_or(fn(_parent, _child) { () }),
     set_popover_frame: set_popover_frame.unwrap_or(fn(_node, _w, _h) { () }),
+    set_top_layer: set_top_layer.unwrap_or(fn(_node, _on) { false }),
     apply_visuals: apply_visuals.unwrap_or(fn(_node, _vis, _patch) { () }),
     apply_layout: apply_layout.unwrap_or(fn(_node, _layout) { () }),
     set_tracked_states: set_tracked_states.unwrap_or(fn(_node, _mask) { () }),
