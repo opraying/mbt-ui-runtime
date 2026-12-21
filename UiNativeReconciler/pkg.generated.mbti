@@ -41,7 +41,8 @@ pub struct MountedNativeRoot[Node, Model, Msg] {
   // private fields
 }
 pub fn[Node, Model, Msg] MountedNativeRoot::advance_frame_ms(Self[Node, Model, Msg], Double) -> Bool
-pub fn[Node, Model, Msg] MountedNativeRoot::bind_theme(Self[Node, Model, Msg], design~ : () -> @TailwindTokens.DesignSystemSpec, dark~ : () -> Bool) -> Unit
+pub fn[Node, Model, Msg] MountedNativeRoot::appearance(Self[Node, Model, Msg]) -> @UiHost.Appearance
+pub fn[Node, Model, Msg] MountedNativeRoot::bind_theme(Self[Node, Model, Msg], design~ : () -> @TailwindTokens.DesignSystemSpec, appearance? : () -> @UiHost.Appearance, dark? : () -> Bool) -> Unit
 pub fn[Node, Model, Msg] MountedNativeRoot::class_lists(Self[Node, Model, Msg]) -> Array[String]
 pub fn[Node, Model, Msg] MountedNativeRoot::configure_next_animation(Self[Node, Model, Msg], @UiHostCore.AnimTransition) -> Unit
 pub fn[Node, Model, Msg] MountedNativeRoot::configure_next_layout_animation(Self[Node, Model, Msg], @UiHostCore.LayoutAnimationConfig) -> Unit
@@ -64,6 +65,7 @@ pub fn[Node, Model, Msg] MountedNativeRoot::runtime(Self[Node, Model, Msg]) -> @
 pub fn[Node, Model, Msg] MountedNativeRoot::send(Self[Node, Model, Msg], Msg) -> Unit
 pub fn[Node, Model, Msg] MountedNativeRoot::session(Self[Node, Model, Msg]) -> @UiHost.UiHostSession[Node]
 pub fn[Node, Model, Msg] MountedNativeRoot::set_app_dark_mode(Self[Node, Model, Msg], Bool) -> Unit
+pub fn[Node, Model, Msg] MountedNativeRoot::set_appearance(Self[Node, Model, Msg], @UiHost.Appearance) -> Unit
 pub fn[Node, Model, Msg] MountedNativeRoot::set_dark_mode(Self[Node, Model, Msg], Bool) -> Unit
 pub fn[Node, Model, Msg] MountedNativeRoot::set_design_system(Self[Node, Model, Msg], @TailwindTokens.DesignSystemSpec) -> Unit
 pub fn[Node, Model, Msg] MountedNativeRoot::set_reduce_motion(Self[Node, Model, Msg], Bool) -> Unit

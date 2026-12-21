@@ -22,6 +22,15 @@ pub fn[Node] system_view_fallback_spec(@HostDriverCore.HostOps[Node], String) ->
 
 // Types and methods
 #derive(Eq, @debug.Debug)
+pub(all) enum Appearance {
+  System
+  Light
+  Dark
+}
+pub fn Appearance::of_dark(Bool) -> Self
+pub fn Appearance::resolve(Self, Bool) -> Bool
+
+#derive(Eq, @debug.Debug)
 pub(all) enum DisplayMode {
   Visible
   Suspended
@@ -130,6 +139,7 @@ pub fn[Node] UiHostSession::add_global_event_sink(Self[Node], (Int32, @UiHostCor
 pub fn[Node] UiHostSession::advance_frame_ms(Self[Node], Double) -> Bool
 pub fn[Node] UiHostSession::anim_registry(Self[Node]) -> @UiHostCore.AnimRegistry
 pub fn[Node] UiHostSession::animate_frame_imperative(Self[Node], Int32, @Taffy.Rect, @Taffy.Rect, @UiHostCore.AnimTransition) -> Bool
+pub fn[Node] UiHostSession::appearance(Self[Node]) -> Appearance
 pub fn[Node] UiHostSession::attach_anim_value(Self[Node], @UiHostCore.AnimValue) -> Unit
 pub fn[Node] UiHostSession::audit_layout_tree(Self[Node], tolerance? : Double) -> LayoutAuditReport
 pub fn[Node] UiHostSession::begin_batch(Self[Node]) -> Unit
@@ -183,6 +193,7 @@ pub fn[Node] UiHostSession::new_css_native(@HostDriverCore.HostOps[Node], device
 pub fn[Node] UiHostSession::node_count(Self[Node]) -> Int32
 pub fn[Node] UiHostSession::node_kind_of(Self[Node], Int32) -> @UiHostCore.NativeKind?
 pub fn[Node] UiHostSession::node_testid_of(Self[Node], Int32) -> String?
+pub fn[Node] UiHostSession::on_dark_mode(Self[Node], (Bool) -> Unit) -> () -> Unit
 pub fn[Node] UiHostSession::parent_of(Self[Node], Int32) -> Int32?
 pub fn[Node] UiHostSession::presentation_frame_of(Self[Node], Int32) -> @Taffy.Rect?
 pub fn[Node] UiHostSession::recycle_pool_stats(Self[Node]) -> RecyclePoolStats
@@ -201,6 +212,7 @@ pub fn[Node] UiHostSession::root_node(Self[Node]) -> HostNode[Node]
 pub fn[Node] UiHostSession::run_host_effect(Self[Node], String, target_id? : Int32, String) -> String
 pub fn[Node] UiHostSession::run_host_effect_on_live(Self[Node], String, HostNode[Node]?, String) -> String
 pub fn[Node] UiHostSession::run_op(Self[Node], String, target_id? : Int32, arg? : @UiHostCore.HostPropValue) -> Result[@UiHostCore.HostPropValue, String]
+pub fn[Node] UiHostSession::set_appearance(Self[Node], Appearance) -> Unit
 pub fn[Node] UiHostSession::set_class(Self[Node], Int32, String) -> Unit
 pub fn[Node] UiHostSession::set_dark_mode(Self[Node], Bool) -> Unit
 pub fn[Node] UiHostSession::set_design_system(Self[Node], @TailwindTokens.DesignSystemSpec) -> Unit
@@ -226,6 +238,7 @@ pub fn[Node] UiHostSession::set_window_key(Self[Node], @UiHostCore.WindowKey) ->
 pub fn[Node] UiHostSession::snapshot_layout_rects(Self[Node]) -> Map[Int32, @Taffy.Rect]
 pub fn[Node] UiHostSession::stale_event_rejected_count(Self[Node]) -> Int64
 pub fn[Node] UiHostSession::style_epoch(Self[Node]) -> UInt64
+pub fn[Node] UiHostSession::system_dark(Self[Node]) -> Bool
 pub fn[Node] UiHostSession::view_context(Self[Node]) -> @UiHostCore.ViewSessionContext[Node]
 pub fn[Node] UiHostSession::viewport_dep_counts(Self[Node]) -> (Int32, Int32)
 pub fn[Node] UiHostSession::will_retire_host_node(Self[Node], HostNode[Node]) -> Bool

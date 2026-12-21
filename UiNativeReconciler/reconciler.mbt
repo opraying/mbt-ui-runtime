@@ -786,8 +786,6 @@ pub struct MountedNativeRoot[Node, Model, Msg] {
   priv needs_flush_fn : () -> Bool
   priv reload_fn : (Json) -> Unit
   priv dispose_fn : () -> Unit
-  priv app_override_dark : Ref[Bool?]
-  priv last_host_dark : Ref[Bool?]
   priv theme_owner : Ref[@Reactive.Owner?]
   priv disposed : Ref[Bool]
 }
@@ -887,18 +885,24 @@ pub fn[Node, Model, Msg] MountedNativeRoot::has_active_animations(
 }
 
 ///|
-/// Drive this root's design system and dark mode from reactive sources
-/// (Component Authoring Spec §3.7 v2: there is no ambient theme). Typical
-/// use binds the app's `KitEnv`:
-/// `root.bind_theme(design=fn() { env.design() }, dark=fn() { env.dark.get() })`.
-/// The getters run inside a render effect; whenever a signal they read
-/// changes, the session is re-styled. A later call replaces the binding;
-/// `dispose` releases it.
+/// Drive this root's design system and appearance preference from reactive
+/// sources (Component Authoring Spec §3.7 v2: there is no ambient theme):
+/// `root.bind_theme(design=fn() { theme.design() }, appearance=fn() { theme.pref() })`.
+/// `dark` is the older form of an explicit choice (`Appearance::of_dark`);
+/// with neither, the appearance is left alone. The getters run inside a
+/// render effect; whenever a signal they read changes, the session is
+/// re-styled. A later call replaces the binding; `dispose` releases it.
 pub fn[Node, Model, Msg] MountedNativeRoot::bind_theme(
   self : MountedNativeRoot[Node, Model, Msg],
   design~ : () -> @TailwindTokens.DesignSystemSpec,
-  dark~ : () -> Bool,
+  appearance? : () -> @UiHost.Appearance,
+  dark? : () -> Bool,
 ) -> Unit {
+  let pref : (() -> @UiHost.Appearance)? = match (appearance, dark) {
+    (Some(f), _) => Some(f)
+    (None, Some(d)) => Some(fn() { @UiHost.Appearance::of_dark(d()) })
+    (None, None) => None
+  }
   match self.theme_owner.val {
     Some(owner) => owner.dispose()
     None => ()
@@ -908,13 +912,12 @@ pub fn[Node, Model, Msg] MountedNativeRoot::bind_theme(
     return
   }
   let last_design : Ref[@TailwindTokens.DesignSystemSpec?] = Ref(None)
-  let last_dark : Ref[Bool?] = Ref(None)
+  let last_pref : Ref[@UiHost.Appearance?] = Ref(None)
   let session = self.session
-  let app_override_dark = self.app_override_dark
   let disposed = self.disposed
   let owner = @Reactive.Graph::default_graph().render_effect(fn() {
     let ds = design()
-    let d = dark()
+    let p = pref.map(fn(f) { f() })
     if disposed.val {
       return
     }
@@ -922,10 +925,12 @@ pub fn[Node, Model, Msg] MountedNativeRoot::bind_theme(
       last_design.val = Some(ds)
       session.set_design_system(ds)
     }
-    if last_dark.val != Some(d) {
-      last_dark.val = Some(d)
-      app_override_dark.val = Some(d)
-      session.set_dark_mode(d)
+    match p {
+      Some(next) if last_pref.val != Some(next) => {
+        last_pref.val = Some(next)
+        session.set_appearance(next)
+      }
+      _ => ()
     }
   })
   self.theme_owner.val = Some(owner)
@@ -953,40 +958,45 @@ pub fn[Node, Model, Msg] MountedNativeRoot::set_scoped_design_system(
 }
 
 ///|
-/// Switch light/dark appearance at runtime (`dark:`) and re-style the live tree immediately.
+/// Report the system appearance (host / runner path; see
+/// `UiHostSession::set_dark_mode`). It restyles only while the app
+/// preference is `System`.
 pub fn[Node, Model, Msg] MountedNativeRoot::set_dark_mode(
   self : MountedNativeRoot[Node, Model, Msg],
   dark : Bool,
 ) -> Unit {
-  let prev = self.last_host_dark.val
-  self.last_host_dark.val = Some(dark)
-  match self.app_override_dark.val {
-    Some(app_dark) if prev is None || prev == Some(dark) => {
-      self.session.set_dark_mode(app_dark)
-      return
-    }
-    Some(_) => self.app_override_dark.val = None
-    None => ()
-  }
   self.session.set_dark_mode(dark)
 }
 
 ///|
-/// Apply an app-chosen appearance (Holt's `set_app_appearance_dark`, a
-/// settings toggle, a `--dark` boot flag) as an override of the host
-/// appearance. Host notifications that only repeat the current host value
-/// (the runner's post-mount sync, window re-activation) keep the override; an
-/// actual host transition clears it so the OS change wins (see
-/// `set_dark_mode`, the host path). Same semantics as `bind_theme`.
-pub fn[Node, Model, Msg] MountedNativeRoot::set_app_dark_mode(
+/// Set the app's appearance preference (a settings toggle, a `--dark` boot
+/// flag, the app theme): `Light` / `Dark` hold regardless of system
+/// reports; `System` follows them.
+pub fn[Node, Model, Msg] MountedNativeRoot::set_appearance(
   self : MountedNativeRoot[Node, Model, Msg],
-  dark : Bool,
+  pref : @UiHost.Appearance,
 ) -> Unit {
   if self.disposed.val {
     return
   }
-  self.app_override_dark.val = Some(dark)
-  self.session.set_dark_mode(dark)
+  self.session.set_appearance(pref)
+}
+
+///|
+/// The app's appearance preference.
+pub fn[Node, Model, Msg] MountedNativeRoot::appearance(
+  self : MountedNativeRoot[Node, Model, Msg],
+) -> @UiHost.Appearance {
+  self.session.appearance()
+}
+
+///|
+/// An explicit app choice: `set_appearance(Appearance::of_dark(dark))`.
+pub fn[Node, Model, Msg] MountedNativeRoot::set_app_dark_mode(
+  self : MountedNativeRoot[Node, Model, Msg],
+  dark : Bool,
+) -> Unit {
+  self.set_appearance(@UiHost.Appearance::of_dark(dark))
 }
 
 ///|
@@ -1306,8 +1316,6 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
   let needs_reflush : Ref[Bool] = Ref(false)
   let in_send_depth : Ref[Int32] = Ref(0)
   let deferred_layout_reports : Array[(@UiHost.HostNode[Node], @Taffy.Rect)] = []
-  let app_override_dark : Ref[Bool?] = Ref(None)
-  let last_host_dark : Ref[Bool?] = Ref(None)
   let theme_owner : Ref[@Reactive.Owner?] = Ref(None)
   let tree_ref : Ref[@Ui.MountedTree[Model, Msg]?] = Ref(None)
   let live_tree_ref : Ref[
@@ -2028,8 +2036,6 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
       }
       tree_box.val.dispose()
     },
-    app_override_dark,
-    last_host_dark,
     theme_owner,
     disposed,
   }

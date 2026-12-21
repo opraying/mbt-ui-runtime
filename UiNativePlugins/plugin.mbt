@@ -644,6 +644,8 @@ pub struct PreparedMount[H, Props, Model, Msg, R] {
   priv env_ref : @UiKitAuthoring.KitEnvRef
   priv views_installed : Ref[Bool]
   priv install_fn : (H, @UiHost.UiHostSession[Int32]) -> Unit
+  /// Set by `bind_device_hub`: `KitEnv.dark` follows the session.
+  priv dark_bound : Ref[Bool]
 }
 
 ///|
@@ -679,12 +681,14 @@ pub fn[H, Props, Model, Msg, R] PreparedMount::finalize_kit_env(
   dark~ : Bool = false,
   window_active~ : Bool = true,
 ) -> Result[Unit, PluginError] {
+  // `dark` is the system appearance; the env starts at the effective one.
   session.set_dark_mode(dark)
   session.set_window_active(window_active)
   match self.bundle {
     None => Ok(())
     Some(pb) =>
-      match pb.build_kit_env(session, dark~, window_active~) {
+      match
+        pb.build_kit_env(session, dark=session.is_dark_mode(), window_active~) {
         Ok(env) => {
           self.env_ref.set_env_before_mount(Some(env))
           Ok(())
@@ -695,11 +699,17 @@ pub fn[H, Props, Model, Msg, R] PreparedMount::finalize_kit_env(
 }
 
 ///|
-/// Update `KitEnv.dark` reactively when the host appearance changes.
+/// Set `KitEnv.dark` directly. Once `bind_device_hub` ran, the env follows
+/// the session's effective appearance (system report + app preference) and
+/// this call is ignored: report the system appearance on the root /
+/// session (`set_dark_mode`) instead.
 pub fn[H, Props, Model, Msg, R] PreparedMount::set_dark_mode(
   self : PreparedMount[H, Props, Model, Msg, R],
   dark : Bool,
 ) -> Unit {
+  if self.dark_bound.val {
+    return
+  }
   match self.env_ref.env() {
     Some(env) => ignore(env.dark.set(dark))
     None => ()
@@ -719,9 +729,10 @@ pub fn[H, Props, Model, Msg, R] PreparedMount::set_window_active(
 }
 
 ///|
-/// Subscribe `PreparedMount` to `HostDeviceHub` color-scheme and window-active
-/// updates (defaulting to `session.device_hub()` when `hub` is omitted), and
-/// unregister both listeners automatically when `session` is disposed.
+/// Keep `KitEnv.dark` on `session`'s effective appearance and subscribe
+/// `PreparedMount` to `HostDeviceHub` window-active updates (defaulting to
+/// `session.device_hub()` when `hub` is omitted); both listeners are
+/// unregistered automatically when `session` is disposed.
 pub fn[H, Props, Model, Msg, R] PreparedMount::bind_device_hub(
   self : PreparedMount[H, Props, Model, Msg, R],
   session : @UiHost.UiHostSession[Int32],
@@ -734,20 +745,21 @@ pub fn[H, Props, Model, Msg, R] PreparedMount::bind_device_hub(
     Some(h) => Some(h)
     None => session.device_hub()
   }
+  let set_env_dark = fn(dark : Bool) {
+    match self.env_ref.env() {
+      Some(env) => ignore(env.dark.set(dark))
+      None => ()
+    }
+  }
+  set_env_dark(session.is_dark_mode())
+  self.dark_bound.val = true
+  let unsub_dark = session.on_dark_mode(set_env_dark)
+  session.add_dispose_hook(unsub_dark)
   match eff_hub {
     Some(h) => {
-      self.set_dark_mode(
-        h.state().color_scheme is @UiHostCore.ColorScheme::Dark,
-      )
       self.set_window_active(h.window_active())
-      let unsub_dark = h.on_color_scheme(fn(cs) {
-        self.set_dark_mode(cs is @UiHostCore.ColorScheme::Dark)
-      })
       let unsub_act = h.on_window_active(fn(a) { self.set_window_active(a) })
-      session.add_dispose_hook(fn() {
-        unsub_dark()
-        unsub_act()
-      })
+      session.add_dispose_hook(unsub_act)
     }
     None => ()
   }
@@ -769,6 +781,7 @@ pub fn[H : @UiHostCore.NativeViewHost, Props, Model, Msg, R] prepare_scene_mount
         env_ref: @UiKitAuthoring.KitEnvRef::empty(),
         views_installed: Ref(false),
         install_fn: fn(_host, _sess) { () },
+        dark_bound: Ref(false),
       }
     Some(pb) => {
       let env_ref = @UiKitAuthoring.KitEnvRef::empty()
@@ -779,6 +792,7 @@ pub fn[H : @UiHostCore.NativeViewHost, Props, Model, Msg, R] prepare_scene_mount
         env_ref,
         views_installed: Ref(false),
         install_fn: fn(host, sess) { pb.install_views_on_host(host, sess) },
+        dark_bound: Ref(false),
       }
     }
   }

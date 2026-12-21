@@ -1054,6 +1054,20 @@ test "[NEW-4] PreparedMount::bind_device_hub propagates HostDeviceHub changes an
     _ => fail("expected reactive new4-status label text")
   }
 
+  // The env follows the effective appearance (spec v11 §0.4), not the
+  // system report: an explicit app choice holds and the env reflects it.
+  root.set_appearance(Light)
+  root.flush()
+  assert_false(env.dark.peek())
+  hub.set_color_scheme(@UiHostCore.ColorScheme::Light)
+  hub.set_color_scheme(@UiHostCore.ColorScheme::Dark)
+  prepared.set_dark_mode(true) // ignored once bound to the session
+  root.flush()
+  assert_false(env.dark.peek())
+  root.set_appearance(System)
+  root.flush()
+  assert_true(env.dark.peek())
+
   root.dispose()
   hub.set_color_scheme(@UiHostCore.ColorScheme::Light)
   hub.set_window_active(true)

@@ -622,18 +622,17 @@ test "bind_theme: reactive design system and dark mode sync to UiHostSession (no
   )
   assert_true(vis_canvas_dark.view.background.r() < 40)
   assert_true(vis_primary_dark.view.background.r() > 200)
-  // Simulate app_runner OS initial light-mode reset AND viewDidChangeEffectiveAppearance(false):
-  // repeated identical host false notifications must NOT clobber the bound dark mode
+  // System reports (the runner's post-mount sync, OS transitions) never
+  // clobber the bound explicit choice (spec v11 §0.4).
   root.set_dark_mode(false)
-  root.set_dark_mode(false)
-  let vis_canvas_after_repeat = host.visuals_of(canvas_id).unwrap()
-  assert_eq(
-    vis_canvas_after_repeat.view.background,
-    vis_canvas_dark.view.background,
-  )
-  // An actual OS transition (false -> true -> false) updates the live appearance
   root.set_dark_mode(true)
   root.set_dark_mode(false)
+  assert_eq(
+    host.visuals_of(canvas_id).unwrap().view.background,
+    vis_canvas_dark.view.background,
+  )
+  // The bound source switching to light re-styles immediately.
+  ignore(dark_sig.set(false))
   let vis_canvas_light = host.visuals_of(canvas_id).unwrap()
   assert_true(vis_canvas_light.view.background.r() > 230)
   assert_true(
@@ -641,7 +640,6 @@ test "bind_theme: reactive design system and dark mode sync to UiHostSession (no
   )
   // Runtime signal updates immediately re-style the live UiHostSession
   ignore(design_sig.set(@UiKitSkinBuiltin.tokyo90s().design()))
-  ignore(dark_sig.set(false))
   let vis_tokyo_light = host.visuals_of(primary_id).unwrap()
   assert_true(
     vis_tokyo_light.view.background != vis_primary_dark.view.background,
@@ -652,7 +650,7 @@ test "bind_theme: reactive design system and dark mode sync to UiHostSession (no
 }
 
 ///|
-test "set_app_dark_mode: app dark survives the runner's post-mount host light sync" {
+test "appearance: an explicit app choice holds over system reports; System follows the latest one" {
   let comp : @Ui.UiComp[Unit, Unit, Unit, @Ui.NoEnv] = @Ui.UiComp::make(
     "AppDarkOverride",
     init=fn(ctx) { ctx.set(()) },
@@ -665,30 +663,31 @@ test "set_app_dark_mode: app dark survives the runner's post-mount host light sy
   root.set_design_system(@UiKitSkinBuiltin.cartridge().design())
   let canvas_id = host.node_by_testid("canvas").unwrap()
   let vis_light = host.visuals_of(canvas_id).unwrap()
-  // Boot with `--dark`: the app theme applies dark before the runner syncs
-  // the OS appearance (light) after mount.
-  root.set_app_dark_mode(true)
+  let bg = fn() { host.visuals_of(canvas_id).unwrap().view.background }
+  // Boot with `--dark`: the app applies dark before the runner syncs the OS
+  // appearance (light) after mount; no system report undoes it.
+  root.set_appearance(Dark)
   let vis_dark = host.visuals_of(canvas_id).unwrap()
   assert_true(vis_dark.view.background != vis_light.view.background)
   root.set_dark_mode(false)
-  root.set_dark_mode(false)
-  assert_eq(
-    host.visuals_of(canvas_id).unwrap().view.background,
-    vis_dark.view.background,
-  )
-  // A real OS transition (light -> dark -> light) still wins over the override.
   root.set_dark_mode(true)
   root.set_dark_mode(false)
-  assert_eq(
-    host.visuals_of(canvas_id).unwrap().view.background,
-    vis_light.view.background,
-  )
-  // An explicit app light choice re-applies immediately.
+  assert_eq(bg(), vis_dark.view.background)
+  assert_eq(root.appearance(), Dark)
+  // The OS turns dark while the app is pinned light; switching the app to
+  // System picks that latest report up.
+  root.set_appearance(Light)
+  assert_eq(bg(), vis_light.view.background)
+  root.set_dark_mode(true)
+  assert_eq(bg(), vis_light.view.background)
+  root.set_appearance(System)
+  assert_eq(bg(), vis_dark.view.background)
+  // Under System, OS transitions apply directly.
+  root.set_dark_mode(false)
+  assert_eq(bg(), vis_light.view.background)
+  // `set_app_dark_mode` is the explicit-choice shorthand.
   root.set_app_dark_mode(true)
-  root.set_app_dark_mode(false)
-  assert_eq(
-    host.visuals_of(canvas_id).unwrap().view.background,
-    vis_light.view.background,
-  )
+  assert_eq(root.appearance(), Dark)
+  assert_eq(bg(), vis_dark.view.background)
   root.dispose()
 }

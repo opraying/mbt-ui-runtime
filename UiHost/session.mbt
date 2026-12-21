@@ -319,7 +319,13 @@ pub struct UiHostSession[Node] {
   priv host : @HostDriverCore.HostOps[Node]
   priv style_driver : StyleDriver[Node]?
   priv layout_driver : LayoutDriver[Node]?
+  /// Effective appearance: `appearance_pref.resolve(system_dark_val)`.
   priv mut dark_val : Bool
+  /// Last system appearance the host / device hub reported.
+  priv mut system_dark_val : Bool
+  priv mut appearance_pref : Appearance
+  priv dark_listeners : Array[(Int32, (Bool) -> Unit)]
+  priv mut dark_listener_seq : Int32
   priv mut window_active_val : Bool
   priv mut reduce_motion_val : Bool
   priv mut rtl_val : Bool
@@ -656,6 +662,10 @@ fn[Node] UiHostSession::new_internal(
     style_driver,
     layout_driver,
     dark_val: initial_dark,
+    system_dark_val: initial_dark,
+    appearance_pref: System,
+    dark_listeners: [],
+    dark_listener_seq: 0,
     window_active_val: initial_window_active,
     reduce_motion_val: initial_reduce_motion,
     rtl_val: initial_rtl,
@@ -790,28 +800,27 @@ fn[Node] UiHostSession::wire_device_hub(
   }
   self.device_unsubs.push(
     hub.on_color_scheme(fn(scheme) {
-      let next_dark = scheme == Dark
-      if self.dark_val != next_dark {
-        self.dark_val = next_dark
-        match self.style_driver {
-          Some(sd) => (sd.set_dark)(next_dark)
-          None => ()
-        }
-        ignore(
-          (self.host.run_host_effect)(
-            "__dark_mode",
-            None,
-            if next_dark {
-              "1"
-            } else {
-              "0"
-            },
-          ),
-        )
+      self.system_dark_val = scheme == Dark
+      if self.apply_effective_dark() {
         notify_or_restyle()
       }
     }),
   )
+  // Host chrome (a macOS View menu) requests an app appearance preference.
+  let adopt_app_appearance = fn(pref : @UiHostCore.ColorScheme?) {
+    self.appearance_pref = match pref {
+      None => System
+      Some(Dark) => Dark
+      Some(_) => Light
+    }
+    if self.apply_effective_dark() {
+      notify_or_restyle()
+    }
+  }
+  if hub.app_appearance() is Some(_) {
+    adopt_app_appearance(hub.app_appearance())
+  }
+  self.device_unsubs.push(hub.on_app_appearance(adopt_app_appearance))
   self.device_unsubs.push(
     hub.on_window_active(fn(active) {
       if self.window_active_val != active {
@@ -3829,30 +3838,96 @@ pub fn[Node] UiHostSession::set_scoped_design_system(
 }
 
 ///|
-/// Toggle dark mode (`dark:*`) and restyle immediately.
+/// Report the system appearance (host / runner / OS notification path).
+/// It changes the effective appearance (`dark:*`) only while the app
+/// preference is `System`; it never overrides an explicit app choice, so
+/// repeated or stale host reports need no filtering.
 pub fn[Node] UiHostSession::set_dark_mode(
   self : UiHostSession[Node],
   dark : Bool,
 ) -> Unit {
-  if self.dark_val != dark {
-    self.dark_val = dark
-    match self.style_driver {
-      Some(sd) => (sd.set_dark)(dark)
-      None => ()
-    }
-    ignore(
-      (self.host.run_host_effect)(
-        "__dark_mode",
-        None,
-        if dark {
-          "1"
-        } else {
-          "0"
-        },
-      ),
-    )
+  self.system_dark_val = dark
+  if self.apply_effective_dark() {
     self.restyle_and_commit()
   }
+}
+
+///|
+/// Set the app's appearance preference and restyle when the effective
+/// appearance changes. `System` follows the latest system report.
+pub fn[Node] UiHostSession::set_appearance(
+  self : UiHostSession[Node],
+  pref : Appearance,
+) -> Unit {
+  self.appearance_pref = pref
+  if self.apply_effective_dark() {
+    self.restyle_and_commit()
+  }
+}
+
+///|
+/// The app's appearance preference.
+pub fn[Node] UiHostSession::appearance(
+  self : UiHostSession[Node],
+) -> Appearance {
+  self.appearance_pref
+}
+
+///|
+/// The last system appearance the host reported.
+pub fn[Node] UiHostSession::system_dark(self : UiHostSession[Node]) -> Bool {
+  self.system_dark_val
+}
+
+///|
+/// Call `f` with the effective appearance whenever it changes (after the
+/// session restyled). Returns the unsubscribe function.
+pub fn[Node] UiHostSession::on_dark_mode(
+  self : UiHostSession[Node],
+  f : (Bool) -> Unit,
+) -> () -> Unit {
+  self.dark_listener_seq += 1
+  let id = self.dark_listener_seq
+  self.dark_listeners.push((id, f))
+  fn() {
+    match self.dark_listeners.search_by(fn(e) { e.0 == id }) {
+      Some(i) => ignore(self.dark_listeners.remove(i))
+      None => ()
+    }
+  }
+}
+
+///|
+/// Recompute the effective appearance; on change apply it to the style
+/// driver and the host (`__dark_mode`) and notify listeners. Returns whether
+/// it changed (the caller restyles).
+fn[Node] UiHostSession::apply_effective_dark(
+  self : UiHostSession[Node],
+) -> Bool {
+  let dark = self.appearance_pref.resolve(self.system_dark_val)
+  if self.dark_val == dark {
+    return false
+  }
+  self.dark_val = dark
+  match self.style_driver {
+    Some(sd) => (sd.set_dark)(dark)
+    None => ()
+  }
+  ignore(
+    (self.host.run_host_effect)(
+      "__dark_mode",
+      None,
+      if dark {
+        "1"
+      } else {
+        "0"
+      },
+    ),
+  )
+  for e in self.dark_listeners.copy() {
+    (e.1)(dark)
+  }
+  true
 }
 
 ///|
@@ -4940,6 +5015,7 @@ pub fn[Node] UiHostSession::dispose(self : UiHostSession[Node]) -> Unit {
     cb()
   }
   self.dispose_hooks.clear()
+  self.dark_listeners.clear()
   self.before_flush_hooks.clear()
   self.after_flush_hooks.clear()
   self.op_handlers.clear()
