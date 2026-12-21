@@ -402,8 +402,6 @@ pub fn[Msg, R] spacer(grow? : Bool, width? : Double, height? : Double, min_width
 
 pub fn[PProps, Msg, R] spinner(@Ui.ViewCtx[PProps], label? : String, size? : Int32, testid? : String, class? : String, key? : String) -> @Ui.ViewNode[Msg, R]
 
-pub fn[Msg, R] split_view(@Ui.ViewNode[Msg, R], @Ui.ViewNode[Msg, R], design? : @TailwindTokens.DesignSystemSpec, extra_class? : String, key? : String) -> @Ui.ViewNode[Msg, R]
-
 pub fn spring_settle_ms(stiffness~ : Double, damping~ : Double, mass? : Double) -> Double
 
 pub fn spring_velocity_for_delta(Double, Double) -> Double
@@ -445,8 +443,6 @@ pub fn[Msg, R] theme_scope(String, class? : String, key? : String, testid? : Str
 pub fn[PProps, Msg, R] time_field(@Ui.ViewCtx[PProps], @Reactive.Signal[@UiKitBehaviors.TimeOfDay], use_24h? : Bool, on_change? : (@UiKitBehaviors.TimeOfDay) -> Unit, id? : String, testid? : String, key? : String) -> @Ui.ViewNode[Msg, R]
 
 pub fn[PProps, Msg, R] toast(@Ui.ViewCtx[PProps], title? : String, body? : String, open? : Bool, on_dismiss? : () -> Unit, testid? : String, class? : String, key? : String) -> @Ui.ViewNode[Msg, R]
-
-pub fn[Msg, R] toast_region(ArrayView[@Ui.ViewNode[Msg, R]], placement? : String, design? : @TailwindTokens.DesignSystemSpec, extra_class? : String, testid? : String, key? : String) -> @Ui.ViewNode[Msg, R]
 
 pub fn[PProps, Msg, R] toggle_group(@Ui.ViewCtx[PProps], options? : Array[(String, String)], items? : Array[@UiKitBehaviors.ToggleItem], active? : String, selected_ids? : Array[String], selected_sig? : @Reactive.Signal[Array[String]], multiple? : Bool, disabled? : Bool, fill? : Bool, on_toggle? : (String) -> Unit, on_change? : (Array[String]) -> Unit, class? : String, id? : String, testid? : String, key? : String) -> @Ui.ViewNode[Msg, R]
 

@@ -97,7 +97,5 @@ pub using @UiKitComponents {
 /// Workbench shells (not catalog components).
 pub using @UiKit {
   type SidebarNavSection,
-  split_view,
   sidebar_shell,
-  toast_region,
 }
