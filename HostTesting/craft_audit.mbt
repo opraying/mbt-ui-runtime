@@ -486,6 +486,24 @@ fn[Node] is_interactive_target(live : @UiHost.HostNode[Node]) -> Bool {
 }
 
 ///|
+/// Interactive only through event listeners: no interactive kind or role.
+fn[Node] is_generic_event_target(live : @UiHost.HostNode[Node]) -> Bool {
+  match live.kind {
+    Button
+    | RowButton
+    | Checkbox
+    | Switch
+    | Segmented
+    | MenuButton
+    | SearchField
+    | TextField
+    | Slider
+    | Custom(_) => false
+    _ => true
+  }
+}
+
+///|
 priv struct ClipBox {
   x0 : Double
   y0 : Double
@@ -786,7 +804,11 @@ pub fn[Node] unnamed_press_faults(
 ) -> Array[UiCraftFault] {
   let faults : Array[UiCraftFault] = []
   let root = session.root_node()
-  fn walk(nodes : Array[@UiHost.HostNode[Node]], parent_id : Int32) -> Unit {
+  fn walk(
+    nodes : Array[@UiHost.HostNode[Node]],
+    parent_id : Int32,
+    in_named : Bool,
+  ) -> Unit {
     for live in nodes {
       if is_craft_node_hidden(live) {
         continue
@@ -794,10 +816,15 @@ pub fn[Node] unnamed_press_faults(
       if live.kind == Popover && !(live.props.get("open") is Some(Open(true))) {
         continue
       }
-      if is_interactive_target(live) {
+      let mut child_in_named = in_named
+      // A listener-only part (measured thumb, track) inside a named control
+      // is covered by that control's name; typed controls are still audited.
+      if is_interactive_target(live) &&
+        !(in_named && is_generic_event_target(live)) {
         let named = node_has_accessible_label(live) ||
           node_has_direct_visible_text(live) ||
           subtree_has_visible_text_or_label(live)
+        child_in_named = named
         if !named {
           faults.push({
             kind: UnnamedPress,
@@ -813,11 +840,11 @@ pub fn[Node] unnamed_press_faults(
         }
       }
       if !live.children.is_empty() {
-        walk(live.children, live.id)
+        walk(live.children, live.id, child_in_named)
       }
     }
   }
-  walk(root.children, root.id)
+  walk(root.children, root.id, false)
   faults
 }
 

@@ -487,3 +487,42 @@ test "HostTesting mock Paragraph measure respects Wrap(NoWrap) single-line heigh
   assert_true(wrap_faults.length() >= 1)
   session.dispose()
 }
+
+///|
+test "unnamed_press: listener-only parts of a named control are covered by its name" {
+  let mock = @HostTesting.MockNativeHost::new(
+    viewport_w=360.0,
+    viewport_h=200.0,
+  )
+  let session = @UiHost.UiHostSession::new(mock.host_ops())
+  session.begin_batch()
+  let col = session.create_node(VStack)
+  session.set_class(col, "flex flex-col w-full h-full p-2 gap-2")
+  // A self-drawn slider: a labelled row button whose thumb listens for layout.
+  let slider = session.create_node(RowButton)
+  session.set_prop(slider, CustomProp("aria_label", Str("Contrast")))
+  session.set_class(slider, "w-[200px] h-[24px] shrink-0")
+  let thumb = session.create_node(VStack)
+  session.set_class(thumb, "w-[16px] h-[16px] shrink-0")
+  session.set_event_listener(thumb, has_events=true, Some(fn(_ev) { () }))
+  // A typed control nested in it is still audited on its own.
+  let nested = session.create_node(Button)
+  session.set_prop(nested, Symbol("plus"))
+  session.set_prop(nested, TestId("nested-icon-btn"))
+  session.set_class(nested, "w-[16px] h-[16px] shrink-0")
+  // The same listener-only part outside any named control is a fault.
+  let loose = session.create_node(VStack)
+  session.set_prop(loose, TestId("loose-part"))
+  session.set_class(loose, "w-[16px] h-[16px] shrink-0")
+  session.set_event_listener(loose, has_events=true, Some(fn(_ev) { () }))
+  session.insert_before(session.root_id(), col)
+  session.insert_before(col, slider)
+  session.insert_before(slider, thumb)
+  session.insert_before(slider, nested)
+  session.insert_before(col, loose)
+  session.end_batch()
+  let faults = @HostTesting.unnamed_press_faults(session)
+  let ids = faults.map(fn(f) { f.testid })
+  assert_eq(ids, ["nested-icon-btn", "loose-part"])
+  session.dispose()
+}
