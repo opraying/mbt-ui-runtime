@@ -63,6 +63,7 @@ pub fn[Node, Model, Msg] MountedNativeRoot::resolved_head(Self[Node, Model, Msg]
 pub fn[Node, Model, Msg] MountedNativeRoot::runtime(Self[Node, Model, Msg]) -> @Ui.RuntimeContext
 pub fn[Node, Model, Msg] MountedNativeRoot::send(Self[Node, Model, Msg], Msg) -> Unit
 pub fn[Node, Model, Msg] MountedNativeRoot::session(Self[Node, Model, Msg]) -> @UiHost.UiHostSession[Node]
+pub fn[Node, Model, Msg] MountedNativeRoot::set_app_dark_mode(Self[Node, Model, Msg], Bool) -> Unit
 pub fn[Node, Model, Msg] MountedNativeRoot::set_dark_mode(Self[Node, Model, Msg], Bool) -> Unit
 pub fn[Node, Model, Msg] MountedNativeRoot::set_design_system(Self[Node, Model, Msg], @TailwindTokens.DesignSystemSpec) -> Unit
 pub fn[Node, Model, Msg] MountedNativeRoot::set_reduce_motion(Self[Node, Model, Msg], Bool) -> Unit

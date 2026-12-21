@@ -650,3 +650,45 @@ test "bind_theme: reactive design system and dark mode sync to UiHostSession (no
   // After dispose the binding is released: further changes are ignored.
   ignore(design_sig.set(@UiKitSkinBuiltin.cartridge().design()))
 }
+
+///|
+test "set_app_dark_mode: app dark survives the runner's post-mount host light sync" {
+  let comp : @Ui.UiComp[Unit, Unit, Unit, @Ui.NoEnv] = @Ui.UiComp::make(
+    "AppDarkOverride",
+    init=fn(ctx) { ctx.set(()) },
+    update=fn(ctx, _msg) { ctx.set(()) },
+    view=fn(_ctx, _m) {
+      @UiNative.box(class="bg-canvas p-4", testid="canvas", [])
+    },
+  )
+  let (host, root) = @UiNativeTesting.mount_root(comp, ())
+  root.set_design_system(@UiKitSkinBuiltin.cartridge().design())
+  let canvas_id = host.node_by_testid("canvas").unwrap()
+  let vis_light = host.visuals_of(canvas_id).unwrap()
+  // Boot with `--dark`: the app theme applies dark before the runner syncs
+  // the OS appearance (light) after mount.
+  root.set_app_dark_mode(true)
+  let vis_dark = host.visuals_of(canvas_id).unwrap()
+  assert_true(vis_dark.view.background != vis_light.view.background)
+  root.set_dark_mode(false)
+  root.set_dark_mode(false)
+  assert_eq(
+    host.visuals_of(canvas_id).unwrap().view.background,
+    vis_dark.view.background,
+  )
+  // A real OS transition (light -> dark -> light) still wins over the override.
+  root.set_dark_mode(true)
+  root.set_dark_mode(false)
+  assert_eq(
+    host.visuals_of(canvas_id).unwrap().view.background,
+    vis_light.view.background,
+  )
+  // An explicit app light choice re-applies immediately.
+  root.set_app_dark_mode(true)
+  root.set_app_dark_mode(false)
+  assert_eq(
+    host.visuals_of(canvas_id).unwrap().view.background,
+    vis_light.view.background,
+  )
+  root.dispose()
+}

@@ -972,6 +972,24 @@ pub fn[Node, Model, Msg] MountedNativeRoot::set_dark_mode(
 }
 
 ///|
+/// Apply an app-chosen appearance (Holt's `set_app_appearance_dark`, a
+/// settings toggle, a `--dark` boot flag) as an override of the host
+/// appearance. Host notifications that only repeat the current host value
+/// (the runner's post-mount sync, window re-activation) keep the override; an
+/// actual host transition clears it so the OS change wins (see
+/// `set_dark_mode`, the host path). Same semantics as `bind_theme`.
+pub fn[Node, Model, Msg] MountedNativeRoot::set_app_dark_mode(
+  self : MountedNativeRoot[Node, Model, Msg],
+  dark : Bool,
+) -> Unit {
+  if self.disposed.val {
+    return
+  }
+  self.app_override_dark.val = Some(dark)
+  self.session.set_dark_mode(dark)
+}
+
+///|
 /// Switch window active/key state (`window-inactive:`) and re-style immediately.
 pub fn[Node, Model, Msg] MountedNativeRoot::set_window_active(
   self : MountedNativeRoot[Node, Model, Msg],
