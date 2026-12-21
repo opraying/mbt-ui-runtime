@@ -103,6 +103,18 @@ fn prop_json_pairs(
 }
 
 ///|
+/// The `@UiKitSpec.Item` list in the JSON-encoded prop `key` (canonical
+/// item objects, `[id, label]` pairs or bare strings); empty when absent.
+fn prop_items(
+  props : Map[String, @UiHostCore.HostPropValue],
+  key : String,
+) -> Array[@UiKitSpec.Item] {
+  guard prop_str_opt(props, key) is Some(raw) else { return [] }
+  guard parse_json_safe(raw) is Some(json) else { return [] }
+  @UiKitSpec.items_from_json(json)
+}
+
+///|
 fn host_to_prop(v : @UiHostCore.HostPropValue) -> @UiKitSpec.PropValue? {
   match v {
     Str(s) => Some(Str(s))

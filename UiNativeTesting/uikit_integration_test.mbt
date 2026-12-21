@@ -93,7 +93,10 @@ test "UiKitComponents facade runs interactively inside UiNativeReconciler with s
           },
         ),
         @UiKitComponents.tabs(
-          items=[("scales", "Scales"), ("gallery", "Gallery")],
+          items=[
+            @UiKitComponents.Item::new("scales", label="Scales"),
+            @UiKitComponents.Item::new("gallery", label="Gallery"),
+          ],
           active=@Ui.Bind::of(m.tab, fn(t) { (send.val)(SelectTab(t)) }),
         ),
         @UiNative.theme_scope("preview", testid="preview-scope", [

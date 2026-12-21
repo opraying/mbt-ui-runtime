@@ -169,73 +169,6 @@ fn prop_terminal_lines(
 }
 
 ///|
-fn json_menu_entries(arr : Array[Json]) -> Array[@UiKitBehaviors.MenuEntry] {
-  let out : Array[@UiKitBehaviors.MenuEntry] = []
-  for item in arr {
-    match item {
-      Object(obj) => {
-        let id = match obj.get("id") {
-          Some(String(s)) => s
-          _ => ""
-        }
-        let label = match obj.get("label") {
-          Some(String(s)) => s
-          _ => id
-        }
-        let shortcut = match obj.get("shortcut") {
-          Some(String(s)) => s
-          _ => ""
-        }
-        let checked = match obj.get("checked") {
-          Some(True) => true
-          _ => false
-        }
-        let disabled = match obj.get("disabled") {
-          Some(True) => true
-          _ => false
-        }
-        out.push(
-          @UiKitBehaviors.menu_item(id, label, shortcut~, checked~, disabled~),
-        )
-      }
-      String(s) => out.push(@UiKitBehaviors.menu_item(s, s))
-      _ => ()
-    }
-  }
-  out
-}
-
-///|
-fn prop_menubar_menus(
-  props : Map[String, @UiHostCore.HostPropValue],
-) -> Array[@UiKitBehaviors.MenubarMenu] {
-  let out : Array[@UiKitBehaviors.MenubarMenu] = []
-  guard prop_str_opt(props, "menus") is Some(raw) else { return out }
-  guard parse_json_safe(raw) is Some(Array(arr)) else { return out }
-  for m in arr {
-    match m {
-      Object(obj) => {
-        let id = match obj.get("id") {
-          Some(String(s)) => s
-          _ => ""
-        }
-        let label = match obj.get("label") {
-          Some(String(s)) => s
-          _ => id
-        }
-        let items = match obj.get("items") {
-          Some(Array(xs)) => json_menu_entries(xs)
-          _ => []
-        }
-        out.push(@UiKitBehaviors.MenubarMenu::new(id, label, items))
-      }
-      _ => ()
-    }
-  }
-  out
-}
-
-///|
 fn prop_command_items(
   props : Map[String, @UiHostCore.HostPropValue],
 ) -> Array[@UiKitBehaviors.CommandItem] {
@@ -602,11 +535,11 @@ fn[Node] render_typed_instance(
   match inst.tag {
     "SegmentedControl" => {
       let sig = inst_str_sig(inst, "selected")
-      let segs = prop_json_pairs(props, "segments")
+      let segs = prop_items(props, "segments")
       Some(
         @UiKitAuthoring.segmented_control(
-          segs,
-          sig,
+          segments=segs,
+          selected=sig,
           on_change=fn(next) {
             props.set("selected", Str(next))
             reg.emit(id, "change", [Str(next)])
@@ -888,7 +821,7 @@ fn[Node] render_typed_instance(
       let sig = inst_str_sig(inst, "active_menu")
       Some(
         @UiKitAuthoring.menu_bar(
-          prop_menubar_menus(props),
+          menus=prop_items(props, "menus"),
           active_menu=@Ui.Bind::signal(sig),
           on_select=fn(item_id, _) {
             reg.emit(id, "select", [Str(item_id)])
@@ -1002,7 +935,7 @@ fn[Node] render_typed_instance(
     "RadioGroup" =>
       Some(
         @UiKitAuthoring.radio_group(
-          options=prop_json_pairs(props, "options"),
+          items=prop_items(props, "options"),
           value=@Ui.Bind::signal(inst_str_sig(inst, "value")),
           direction=prop_str(props, "direction", default="vertical"),
           disabled=prop_bool(props, "disabled"),
@@ -1032,7 +965,7 @@ fn[Node] render_typed_instance(
     "ToggleGroup" =>
       Some(
         @UiKitAuthoring.toggle_group(
-          options=prop_json_pairs(props, "options"),
+          items=prop_items(props, "options"),
           active=prop_str(props, "active", default=prop_str(props, "value")),
           selected_ids=prop_str_array(props, "selected_ids"),
           disabled=prop_bool(props, "disabled"),
@@ -1066,7 +999,7 @@ fn[Node] render_typed_instance(
     "Combobox" =>
       Some(
         @UiKitAuthoring.combobox(
-          options=prop_json_pairs(props, "options"),
+          options=prop_items(props, "options"),
           query=prop_str(props, "query"),
           placeholder=prop_str(props, "placeholder", default="Search…"),
           open=prop_bool(props, "open"),

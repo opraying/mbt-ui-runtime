@@ -234,7 +234,13 @@ test "10 styled core components mount, react, and dispose cleanly on native+js" 
         id="t-car",
       ),
       @UiKitComponents.avatar_group(
-        items=[("AL", ""), ("BK", ""), ("CM", ""), ("DN", ""), ("EV", "")],
+        items=[
+          @UiKitComponents.Item::new("AL"),
+          @UiKitComponents.Item::new("BK"),
+          @UiKitComponents.Item::new("CM"),
+          @UiKitComponents.Item::new("DN"),
+          @UiKitComponents.Item::new("EV"),
+        ],
         max_visible=3,
         testid="t-avg",
       ),
@@ -256,14 +262,18 @@ test "10 styled core components mount, react, and dispose cleanly on native+js" 
         id="t-ar",
       ),
       @UiKitComponents.menu_bar(
-        [
-          @UiKitBehaviors.MenubarMenu::new("file", "File", [
-            @UiKitBehaviors.menu_item("new", "New Window", shortcut="Cmd+N"),
-            @UiKitBehaviors.menu_separator(),
-            @UiKitBehaviors.menu_item("quit", "Quit", shortcut="Cmd+Q"),
+        menus=[
+          @UiKitComponents.Item::new("file", label="File", children=[
+            @UiKitComponents.Item::new(
+              "new",
+              label="New Window",
+              shortcut="Cmd+N",
+            ),
+            @UiKitComponents.Item::separator(),
+            @UiKitComponents.Item::new("quit", label="Quit", shortcut="Cmd+Q"),
           ]),
-          @UiKitBehaviors.MenubarMenu::new("edit", "Edit", [
-            @UiKitBehaviors.menu_item("copy", "Copy", shortcut="Cmd+C"),
+          @UiKitComponents.Item::new("edit", label="Edit", children=[
+            @UiKitComponents.Item::new("copy", label="Copy", shortcut="Cmd+C"),
           ]),
         ],
         active_menu=@Ui.Bind::signal(menu_active),
