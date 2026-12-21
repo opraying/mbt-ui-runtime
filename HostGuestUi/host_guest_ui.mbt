@@ -330,7 +330,7 @@ pub impl[Node] @ui_core_guest.GuestUi for HostGuestUi[Node] with fn listen(
     return Err(e)
   }
   if on {
-    self.listening.add(id)
+    self.listening.insert(id)
   } else {
     self.listening.remove(id)
   }
