@@ -230,11 +230,11 @@ pub fn UiKitHostRegistry::supported_tags() -> Array[String] {
 
 ///|
 let supported_kit_actions : Array[String] = [
-  "cancel", "clear", "close", "collapse", "confirm", "decrement", "dismiss", "expand",
-  "increment", "next", "next_month", "open", "open_menu", "pop", "pop_to_root", "press",
-  "prev", "prev_month", "search", "select", "select_day", "set_checked", "set_value",
-  "step_hour", "step_minute", "submit_command", "toggle", "toggle_sidebar", "toggle_trailing",
-  "toggle_visibility",
+  "add", "cancel", "clear", "close", "collapse", "confirm", "decrement", "dismiss",
+  "expand", "increment", "next", "next_month", "open", "open_menu", "pop", "pop_to_root",
+  "press", "prev", "prev_month", "refresh", "remove", "search", "select", "select_day",
+  "set_checked", "set_value", "step_hour", "step_minute", "submit_command", "toggle",
+  "toggle_sidebar", "toggle_trailing", "toggle_visibility",
 ]
 
 ///|

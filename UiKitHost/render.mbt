@@ -123,7 +123,7 @@ fn[Node] render_kit_instance(
     "Switch" =>
       @UiKitAuthoring.switch(
         h,
-        checked=inst_bool_sig(inst, "checked"),
+        checked=@Ui.Bind::signal(inst_bool_sig(inst, "checked")),
         disabled=prop_bool(props, "disabled"),
         on_change=fn(next, _) {
           props.set("checked", Bool(next))
