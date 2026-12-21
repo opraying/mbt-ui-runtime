@@ -34,7 +34,6 @@ pub using @UiKitSpec {type ComponentSpec, type SlotSpec, component_catalog_json}
 /// (`button`, `switch`, `checkbox`, `slider`, `progress`, `popover`,
 /// `menu`) are used as `@UiKitComponents.<name>` directly.
 pub using @UiKitComponents {
-  with_kit_ctx,
   segmented_control,
   stepper_control,
   number_input,

@@ -730,14 +730,12 @@ fn pilot_native_app(
       h
       .el("ui:vstack")
       .children([
-        @UiKitAuthoring.button(h, "Save", variant="secondary", testid="p-btn"),
+        @UiKitAuthoring.button("Save", variant="secondary", testid="p-btn"),
         @UiKitAuthoring.switch(
-          h,
           checked=@Ui.Bind::signal(model.checked),
           testid="p-sw",
         ),
         @UiKitAuthoring.dialog(
-          h,
           h.el("ui:vstack").to_node(),
           open=model.open,
           testid="p-dlg",
@@ -1230,9 +1228,8 @@ test "One CameraScanner define_bag_component projects BagCtx::slot across Mode 1
       m3_clicks.val += 1
       ctx.set(m3_clicks.val)
     },
-    view=fn(h, _count) {
+    view=fn(_, _count) {
       @UiKitAuthoring.mount_bag_named_slots(
-        h,
         "acme_camera_ai:CameraScanner",
         entry3,
         @UiKitAuthoring.BagProps::new(

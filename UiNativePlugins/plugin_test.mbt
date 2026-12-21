@@ -651,7 +651,6 @@ test "try_prepare_mount delivers PluginBundle KitEnv and views before mount_root
         .prop_str("testid", "acme-banner")
         .to_node(),
         @UiKitAuthoring.mount_bag_named(
-          h,
           "acme:Greeting",
           entry,
           @UiKitAuthoring.BagProps::new(
@@ -1262,7 +1261,6 @@ test "community PluginSpec FeaturePlugin with ComponentDef + ui:custom:canvas re
         .unwrap()
       let entry = env.registry.get("acme:SparkGauge").unwrap()
       @UiKitAuthoring.mount_bag_named(
-        h,
         "acme:SparkGauge",
         entry,
         @UiKitAuthoring.BagProps::new(

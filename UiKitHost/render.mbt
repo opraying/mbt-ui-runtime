@@ -108,7 +108,6 @@ fn[Node] render_kit_instance(
     // `trailing` are not part of the component contract).
     "Button" =>
       @UiKitAuthoring.button(
-        h,
         prop_str(
           props,
           "label",
@@ -122,7 +121,6 @@ fn[Node] render_kit_instance(
       )
     "Switch" =>
       @UiKitAuthoring.switch(
-        h,
         checked=@Ui.Bind::signal(inst_bool_sig(inst, "checked")),
         disabled=prop_bool(props, "disabled"),
         on_change=fn(next, _) {
@@ -134,7 +132,6 @@ fn[Node] render_kit_instance(
       )
     "Dialog" =>
       @UiKitAuthoring.dialog(
-        h,
         h.el("ui:vstack").to_node(),
         open=inst_bool_sig(inst, "open"),
         on_close=fn(_) {
@@ -162,7 +159,6 @@ fn[Node] render_kit_instance(
                 None => None
               }
               @UiKitAuthoring.mount_bag(
-                h,
                 entry,
                 @UiKitAuthoring.BagProps::new(
                   render_bag(reg, inst),

@@ -76,9 +76,7 @@ test "lazy_grid component mounts only windowed cells for 500 items" {
 test "number_roller mounts keyed digit reels and updates translate-y on value change" {
   let sig = @Reactive.Signal::new(128)
   let comp = kit_view_root(fn() {
-    @UiKitComponents.with_kit_ctx(fn(h) {
-      @UiKitComponents.number_roller(h, sig, prefix="$", id="demo-roller")
-    })
+    @UiKitComponents.number_roller(sig, prefix="$", id="demo-roller")
   })
   let (host, root) = @UiNativeTesting.mount_root(comp, ())
   let _ = host
@@ -130,24 +128,20 @@ test "emoji_picker & terminal_view mount, react, and dispose cleanly" {
   ])
 
   let comp = kit_view_root(fn() {
-    @UiKitComponents.with_kit_ctx(fn(h) {
-      @UiNative.vstack([
-        @UiKitComponents.emoji_picker(
-          h,
-          selected=selected_emoji,
-          on_select=fn(g) { picked.val = g },
-          id="t-emoji",
-        ),
-        @UiKitComponents.terminal_view(
-          h,
-          term_lines,
-          title="Holt Shell",
-          on_command=fn(c, _) { ran_cmd.val = c },
-          on_clear=fn(_) { cleared.val = true },
-          id="t-term",
-        ),
-      ])
-    })
+    @UiNative.vstack([
+      @UiKitComponents.emoji_picker(
+        selected=selected_emoji,
+        on_select=fn(g) { picked.val = g },
+        id="t-emoji",
+      ),
+      @UiKitComponents.terminal_view(
+        term_lines,
+        title="Holt Shell",
+        on_command=fn(c, _) { ran_cmd.val = c },
+        on_clear=fn(_) { cleared.val = true },
+        id="t-term",
+      ),
+    ])
   })
   let (host, root) = @UiNativeTesting.mount_root(comp, ())
 
@@ -196,99 +190,88 @@ test "10 styled core components mount, react, and dispose cleanly on native+js" 
   let stack = @UiKitReactive.OverlayStackController::new()
 
   let comp = kit_view_root(fn() {
-    @UiKitComponents.with_kit_ctx(fn(h) {
-      @UiNative.vstack([
-        @UiKitReactive.sheet_panel(
-          sheet_open,
-          title="Inspector Sheet",
-          side=@UiKitReactive.SheetSide::Right,
-          stack=Some(stack),
-          body=fn() { @UiNative.label("sheet-body-marker") },
-          id="t-sheet",
-        ),
-        @UiKitComponents.alert_dialog(
-          h,
-          open=alert_open,
-          title="Delete workspace?",
-          description="This action cannot be undone.",
-          confirm_label="Delete",
-          cancel_label="Keep",
-          destructive=true,
-          id="t-alert",
-        ),
-        @UiKitComponents.secure_field(h, pw, label="Password", id="t-sec"),
-        @UiKitComponents.number_input(
-          h,
-          num,
-          min=Some(0.0),
-          max=Some(100.0),
-          step=5.0,
-          label="Concurrency",
-          id="t-num",
-        ),
-        @UiKitComponents.collapsible(
-          h,
-          "Advanced Options",
-          open=col_open,
-          content=@UiNative.label("collapsible-body-marker"),
-          subtitle="3 settings",
-          id="t-col",
-        ),
-        @UiKitComponents.carousel(
-          h,
-          [
-            @UiNative.label("slide-zero-marker"),
-            @UiNative.label("slide-one-marker"),
-            @UiNative.label("slide-two-marker"),
-          ],
-          active_index=slide_idx,
-          looping=true,
-          show_dots=true,
-          id="t-car",
-        ),
-        @UiKitComponents.avatar_group(
-          h,
-          items=[("AL", ""), ("BK", ""), ("CM", ""), ("DN", ""), ("EV", "")],
-          max_visible=3,
-          testid="t-avg",
-        ),
-        @UiKitComponents.link_view(
-          h,
-          "Documentation",
-          href="https://holt.dev",
-          kind="external",
-          testid="t-link-ext",
-        ),
-        @UiKitComponents.link_view(
-          h,
-          "Disabled Link",
-          disabled=true,
-          testid="t-link-dis",
-        ),
-        @UiKitComponents.aspect_ratio_box(
-          h,
-          aspect=@UiKitReactive.AspectRatio::Ratio16x9,
-          width=160.0,
-          children=[@UiNative.label("16:9 media")],
-          id="t-ar",
-        ),
-        @UiKitComponents.menu_bar(
-          h,
-          [
-            @UiKitBehaviors.MenubarMenu::new("file", "File", [
-              @UiKitBehaviors.menu_item("new", "New Window", shortcut="Cmd+N"),
-              @UiKitBehaviors.menu_separator(),
-              @UiKitBehaviors.menu_item("quit", "Quit", shortcut="Cmd+Q"),
-            ]),
-            @UiKitBehaviors.MenubarMenu::new("edit", "Edit", [
-              @UiKitBehaviors.menu_item("copy", "Copy", shortcut="Cmd+C"),
-            ]),
-          ],
-          active_menu=menu_active,
-          id="t-mb",
-        ),
-      ])
-    })
+    @UiNative.vstack([
+      @UiKitReactive.sheet_panel(
+        sheet_open,
+        title="Inspector Sheet",
+        side=@UiKitReactive.SheetSide::Right,
+        stack=Some(stack),
+        body=fn() { @UiNative.label("sheet-body-marker") },
+        id="t-sheet",
+      ),
+      @UiKitComponents.alert_dialog(
+        open=alert_open,
+        title="Delete workspace?",
+        description="This action cannot be undone.",
+        confirm_label="Delete",
+        cancel_label="Keep",
+        destructive=true,
+        id="t-alert",
+      ),
+      @UiKitComponents.secure_field(pw, label="Password", id="t-sec"),
+      @UiKitComponents.number_input(
+        num,
+        min=Some(0.0),
+        max=Some(100.0),
+        step=5.0,
+        label="Concurrency",
+        id="t-num",
+      ),
+      @UiKitComponents.collapsible(
+        "Advanced Options",
+        open=col_open,
+        content=@UiNative.label("collapsible-body-marker"),
+        subtitle="3 settings",
+        id="t-col",
+      ),
+      @UiKitComponents.carousel(
+        [
+          @UiNative.label("slide-zero-marker"),
+          @UiNative.label("slide-one-marker"),
+          @UiNative.label("slide-two-marker"),
+        ],
+        active_index=slide_idx,
+        looping=true,
+        show_dots=true,
+        id="t-car",
+      ),
+      @UiKitComponents.avatar_group(
+        items=[("AL", ""), ("BK", ""), ("CM", ""), ("DN", ""), ("EV", "")],
+        max_visible=3,
+        testid="t-avg",
+      ),
+      @UiKitComponents.link_view(
+        "Documentation",
+        href="https://holt.dev",
+        kind="external",
+        testid="t-link-ext",
+      ),
+      @UiKitComponents.link_view(
+        "Disabled Link",
+        disabled=true,
+        testid="t-link-dis",
+      ),
+      @UiKitComponents.aspect_ratio_box(
+        aspect=@UiKitReactive.AspectRatio::Ratio16x9,
+        width=160.0,
+        children=[@UiNative.label("16:9 media")],
+        id="t-ar",
+      ),
+      @UiKitComponents.menu_bar(
+        [
+          @UiKitBehaviors.MenubarMenu::new("file", "File", [
+            @UiKitBehaviors.menu_item("new", "New Window", shortcut="Cmd+N"),
+            @UiKitBehaviors.menu_separator(),
+            @UiKitBehaviors.menu_item("quit", "Quit", shortcut="Cmd+Q"),
+          ]),
+          @UiKitBehaviors.MenubarMenu::new("edit", "Edit", [
+            @UiKitBehaviors.menu_item("copy", "Copy", shortcut="Cmd+C"),
+          ]),
+        ],
+        active_menu=menu_active,
+        id="t-mb",
+      ),
+    ])
   })
   let (host, root) = @UiNativeTesting.mount_root(comp, ())
 

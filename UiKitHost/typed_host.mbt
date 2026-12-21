@@ -605,7 +605,6 @@ fn[Node] render_typed_instance(
       let segs = prop_json_pairs(props, "segments")
       Some(
         @UiKitAuthoring.segmented_control(
-          h,
           segs,
           sig,
           on_change=fn(next) {
@@ -622,7 +621,6 @@ fn[Node] render_typed_instance(
       let sig = inst_int_sig(inst, "value")
       Some(
         @UiKitAuthoring.stepper_control(
-          h,
           sig,
           min=prop_int(props, "min", default=0),
           max=prop_int(props, "max", default=100),
@@ -642,7 +640,6 @@ fn[Node] render_typed_instance(
       let sig = inst_num_sig(inst, "value")
       Some(
         @UiKitAuthoring.number_input(
-          h,
           sig,
           min=prop_num_opt(props, "min"),
           max=prop_num_opt(props, "max"),
@@ -664,7 +661,6 @@ fn[Node] render_typed_instance(
       let rev_sig = inst_bool_sig(inst, "revealed")
       Some(
         @UiKitAuthoring.secure_field(
-          h,
           sig,
           label=prop_str(props, "label"),
           placeholder=prop_str(props, "placeholder"),
@@ -684,7 +680,6 @@ fn[Node] render_typed_instance(
       let st = inst_otp_state(inst)
       Some(
         @UiKitAuthoring.otp_input(
-          h,
           st,
           on_complete=fn(code) {
             props.set("value", Str(code))
@@ -700,7 +695,6 @@ fn[Node] render_typed_instance(
       let sig = inst_date_sig(inst, "selected")
       Some(
         @UiKitAuthoring.calendar_grid(
-          h,
           sig,
           on_change=fn(d) {
             let iso = d.format_iso()
@@ -717,7 +711,6 @@ fn[Node] render_typed_instance(
       let sig = inst_date_sig(inst, "selected")
       Some(
         @UiKitAuthoring.date_picker(
-          h,
           sig,
           on_change=fn(d) {
             let iso = d.format_iso()
@@ -735,7 +728,6 @@ fn[Node] render_typed_instance(
       let sig = inst_time_sig(inst, "value")
       Some(
         @UiKitAuthoring.time_field(
-          h,
           sig,
           use_24h=prop_bool(props, "use_24h", default=true),
           on_change=fn(t) {
@@ -753,7 +745,6 @@ fn[Node] render_typed_instance(
       let sig = inst_u32_sig(inst, "value")
       Some(
         @UiKitAuthoring.color_picker(
-          h,
           sig,
           swatches=prop_swatches(props),
           on_change=fn(u) {
@@ -770,7 +761,6 @@ fn[Node] render_typed_instance(
       let sig = inst_str_sig(inst, "selected")
       Some(
         @UiKitAuthoring.emoji_picker(
-          h,
           selected=sig,
           placeholder=prop_str(props, "placeholder", default="Search emoji..."),
           on_select=fn(g) {
@@ -787,7 +777,6 @@ fn[Node] render_typed_instance(
       let sig = inst_bool_sig(inst, "open")
       Some(
         @UiKitAuthoring.alert_dialog(
-          h,
           open=sig,
           title=prop_str(props, "title", default="Alert"),
           description=prop_str(props, "description"),
@@ -814,7 +803,6 @@ fn[Node] render_typed_instance(
       let sig = inst_term_sig(inst, "lines")
       Some(
         @UiKitAuthoring.terminal_view(
-          h,
           sig,
           title=prop_str(props, "title", default="Terminal"),
           prompt=prop_str(props, "prompt", default="$"),
@@ -841,7 +829,6 @@ fn[Node] render_typed_instance(
       ]
       Some(
         @UiKitAuthoring.carousel(
-          h,
           slides,
           active_index=sig,
           looping=prop_bool(props, "looping", default=true),
@@ -860,7 +847,6 @@ fn[Node] render_typed_instance(
       let sig = inst_num_sig(inst, "scroll_offset")
       Some(
         @UiKitAuthoring.collapsing_header(
-          h,
           prop_str(props, "title"),
           sig,
           subtitle=prop_str(props, "subtitle"),
@@ -883,7 +869,6 @@ fn[Node] render_typed_instance(
       }
       Some(
         @UiKitAuthoring.hover_card(
-          h,
           open=sig,
           trigger=h.el("ui:vstack").to_node(),
           title=prop_str(props, "title"),
@@ -903,7 +888,6 @@ fn[Node] render_typed_instance(
       let sig = inst_str_sig(inst, "active_menu")
       Some(
         @UiKitAuthoring.menu_bar(
-          h,
           prop_menubar_menus(props),
           active_menu=sig,
           on_select=fn(item_id, _) {
@@ -919,7 +903,6 @@ fn[Node] render_typed_instance(
       let sig = inst_str_arr_sig(inst, "expanded_ids")
       Some(
         @UiKitAuthoring.object_inspector(
-          h,
           empty_object_value,
           expanded=sig,
           query=prop_str(props, "query"),
@@ -936,7 +919,6 @@ fn[Node] render_typed_instance(
       let sig = inst_bool_sig(inst, "open")
       Some(
         @UiKitAuthoring.collapsible(
-          h,
           prop_str(props, "title"),
           open=sig,
           content=h.el("ui:vstack").to_node(),
@@ -956,7 +938,6 @@ fn[Node] render_typed_instance(
       let sig = inst_int_sig(inst, "value")
       Some(
         @UiKitAuthoring.number_roller(
-          h,
           sig,
           prefix=prop_str(props, "prefix"),
           suffix=prop_str(props, "suffix"),
@@ -971,7 +952,6 @@ fn[Node] render_typed_instance(
     "Card" =>
       Some(
         @UiKitAuthoring.card(
-          h,
           title?=prop_str_opt(props, "title"),
           detail?=prop_str_opt(props, "detail"),
           class=prop_str(props, "class"),
@@ -981,7 +961,6 @@ fn[Node] render_typed_instance(
     "AspectRatioBox" =>
       Some(
         @UiKitAuthoring.aspect_ratio_box(
-          h,
           ratio=prop_num(props, "ratio", default=16.0 / 9.0),
           width=prop_num(props, "width", default=240.0),
           class=prop_str(props, "class"),
@@ -991,7 +970,6 @@ fn[Node] render_typed_instance(
     "Popover" =>
       Some(
         @UiKitAuthoring.popover(
-          h,
           open_sig=inst_bool_sig(inst, "open"),
           class=prop_str(props, "class"),
           testid~,
@@ -1000,7 +978,6 @@ fn[Node] render_typed_instance(
     "Tooltip" =>
       Some(
         @UiKitAuthoring.tooltip(
-          h,
           text=prop_str(props, "text", default=prop_str(props, "label")),
           open=prop_bool(props, "open", default=true),
           class=prop_str(props, "class"),
@@ -1010,7 +987,6 @@ fn[Node] render_typed_instance(
     "Checkbox" =>
       Some(
         @UiKitAuthoring.checkbox(
-          h,
           checked_sig=inst_bool_sig(inst, "checked"),
           label=prop_str(props, "label", default="Option"),
           disabled=prop_bool(props, "disabled"),
@@ -1026,7 +1002,6 @@ fn[Node] render_typed_instance(
     "RadioGroup" =>
       Some(
         @UiKitAuthoring.radio_group(
-          h,
           options=prop_json_pairs(props, "options"),
           value_sig=inst_str_sig(inst, "value"),
           direction=prop_str(props, "direction", default="vertical"),
@@ -1043,7 +1018,6 @@ fn[Node] render_typed_instance(
     "TextArea" =>
       Some(
         @UiKitAuthoring.text_area(
-          h,
           value_sig=inst_str_sig(inst, "value"),
           placeholder=prop_str(props, "placeholder"),
           disabled=prop_bool(props, "disabled"),
@@ -1058,7 +1032,6 @@ fn[Node] render_typed_instance(
     "ToggleGroup" =>
       Some(
         @UiKitAuthoring.toggle_group(
-          h,
           options=prop_json_pairs(props, "options"),
           active=prop_str(props, "active", default=prop_str(props, "value")),
           selected_ids=prop_str_array(props, "selected_ids"),
@@ -1076,7 +1049,6 @@ fn[Node] render_typed_instance(
     "Pagination" =>
       Some(
         @UiKitAuthoring.pagination(
-          h,
           page_sig=inst_int_sig(inst, "page", default=1),
           total_pages=prop_int(props, "total_pages", default=1),
           disabled=prop_bool(props, "disabled"),
@@ -1094,7 +1066,6 @@ fn[Node] render_typed_instance(
     "Combobox" =>
       Some(
         @UiKitAuthoring.combobox(
-          h,
           options=prop_json_pairs(props, "options"),
           query=prop_str(props, "query"),
           placeholder=prop_str(props, "placeholder", default="Search…"),
@@ -1117,7 +1088,6 @@ fn[Node] render_typed_instance(
     "CommandPalette" =>
       Some(
         @UiKitAuthoring.command_palette(
-          h,
           open=prop_bool(props, "open"),
           commands=prop_command_items(props),
           query=prop_str(props, "query"),
@@ -1149,7 +1119,6 @@ fn[Node] render_typed_instance(
       let (cols, rows) = prop_data_table(props)
       Some(
         @UiKitAuthoring.data_table(
-          h,
           columns=cols,
           rows~,
           selected_id=prop_str(props, "selected_id"),
@@ -1169,7 +1138,6 @@ fn[Node] render_typed_instance(
     "TreeView" =>
       Some(
         @UiKitAuthoring.tree_view(
-          h,
           rows=prop_tree_rows(props),
           selected_id=prop_str(props, "selected_id"),
           on_toggle=fn(row_id) { reg.emit(id, "toggle", [Str(row_id)]) },
