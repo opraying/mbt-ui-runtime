@@ -91,7 +91,7 @@ test "UiKitHostRegistry handles commands, component_specs, and slot child persis
 }
 
 ///|
-test "UiKitHostRegistry matches all 76 UiKitSpec catalog tags and Textarea alias" {
+test "UiKitHostRegistry matches all 80 UiKitSpec catalog tags and Textarea alias" {
   let mock = @HostTesting.MockNativeHost::new(
     viewport_w=640.0,
     viewport_h=480.0,
@@ -101,7 +101,7 @@ test "UiKitHostRegistry matches all 76 UiKitSpec catalog tags and Textarea alias
 
   let specs = @UiKitSpec.all_component_specs()
   let supported = @UiKitHost.UiKitHostRegistry::supported_tags()
-  assert_eq(specs.length(), 76)
+  assert_eq(specs.length(), 80)
   assert_eq(supported.length(), specs.length())
   for spec in specs {
     assert_true(supported.contains(spec.host_tag()))
@@ -323,7 +323,7 @@ test "UiKitHostRegistry NavSplit manages sidebar, main, trailing widths and togg
 }
 
 ///|
-test "B-P0-08-HOST: UiKitHostRegistry achieves 100% UiKitSpec tag & action parity (76 tags, all actions)" {
+test "B-P0-08-HOST: UiKitHostRegistry achieves 100% UiKitSpec tag & action parity (80 tags, all actions)" {
   let parity_issues = @UiKitCodegen.check_host_parity(
     supported_tags=@UiKitHost.UiKitHostRegistry::supported_tags(),
     supported_actions=@UiKitHost.UiKitHostRegistry::supported_actions(),
@@ -338,7 +338,7 @@ test "B-P0-08-HOST: UiKitHostRegistry achieves 100% UiKitSpec tag & action parit
   let reg = @UiKitHost.UiKitHostRegistry::new(session)
 
   let entries = @UiKitCodegen.host_parity_entries()
-  assert_eq(entries.length(), 76)
+  assert_eq(entries.length(), 80)
   let mut total_actions = 0
   let mut supported_actions = 0
   for entry in entries {
@@ -544,13 +544,13 @@ test "B-P0-08-HOST: all 6 newly wired canonical actions and #55 handoff semantic
 }
 
 ///|
-test "UiKitHostRegistry matches 100% parity across all 76 UiKitSpec catalog tags" {
+test "UiKitHostRegistry matches 100% parity across all 80 UiKitSpec catalog tags" {
   let issues = @UiKitCodegen.check_host_parity(
     supported_tags=@UiKitHost.UiKitHostRegistry::supported_tags(),
     supported_actions=@UiKitHost.UiKitHostRegistry::supported_actions(),
   )
   assert_eq(issues, [])
-  assert_eq(@UiKitHost.UiKitHostRegistry::supported_tags().length(), 76)
+  assert_eq(@UiKitHost.UiKitHostRegistry::supported_tags().length(), 80)
 }
 
 ///|
