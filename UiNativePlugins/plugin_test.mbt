@@ -690,23 +690,6 @@ test "try_prepare_mount delivers PluginBundle KitEnv and views before mount_root
     _ => fail("expected custom kit_defs component text on MockNativeHost")
   }
   root.dispose()
-
-  // Explicit system_components still fail fast under strict=true when missing.
-  let sys_bundle : @UiNativePlugins.PluginBundle[Int32] = @UiNativePlugins.PluginBundle::new()
-  assert_true(
-    sys_bundle.add(
-      @PluginSpec.FeaturePlugin::new(name="needs-switch", system_components=[
-        "Switch",
-      ]),
-    )
-    is Ok(_),
-  )
-  let bare_sess = @UiHost.UiHostSession::new(mock.host_ops())
-  assert_true(
-    sys_bundle.build_kit_env(bare_sess, strict=true)
-    is Err(KitEnvError(MissingImpl("Switch", System))),
-  )
-  bare_sess.dispose()
 }
 
 ///|
@@ -837,18 +820,17 @@ test "[UI-2] PreparedMount::finalize_kit_env sees views registered in user setup
     is Ok(_),
   )
 
-  let captured_binding : Ref[@UiKitAuthoring.Realization?] = Ref(None)
+  let captured_env : Ref[Bool] = Ref(false)
   let app_comp : @Ui.UiComp[Unit, Unit, Unit, @Ui.NoEnv] = @Ui.UiComp::make(
     "Ui2OrderApp",
     init=fn(ctx) { ctx.set(()) },
     update=fn(ctx, _) { ctx.set(()) },
     view=fn(h, _) {
-      let env = h
+      captured_env.val = h
         .read_shared(@UiKitAuthoring.kit_env_slot)
         .unwrap()
         .env()
-        .unwrap()
-      captured_binding.val = Some(env.binding_of("Switch"))
+        is Some(_)
       @Ui.ViewBuilder::make("ui:custom:acme:badge")
       .prop_str("testid", "ui2-badge")
       .to_node()
@@ -888,7 +870,7 @@ test "[UI-2] PreparedMount::finalize_kit_env sees views registered in user setup
   root.flush()
   assert_eq(view_installs.val, 1)
   assert_true(mock.node_by_testid("ui2-badge") is Some(_))
-  assert_eq(captured_binding.val, Some(@UiKitAuthoring.Realization::System))
+  assert_true(captured_env.val)
   root.dispose()
 }
 

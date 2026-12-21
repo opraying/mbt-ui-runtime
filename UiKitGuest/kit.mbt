@@ -68,8 +68,6 @@ fn register_error_message(err : @UiKitAuthoring.RegisterError) -> String {
     DuplicateName(name) => "duplicate component \{name}"
     InvalidName(name) => "invalid component name \{name}"
     UnknownComponent(name) => "unknown component \{name}"
-    MissingImpl(name, r) => "missing \{r.name()} impl for \{name}"
-    NoImplsDeclared(name) => "no impls declared for \{name}"
     UnknownPartKey(key) => "unknown part key \{key}"
   }
 }

@@ -439,17 +439,17 @@ pub fn[H : @UiHostCore.NativeViewHost] PluginBundle::install_views_on_host(
 }
 
 ///|
-/// Build a `KitEnv` over `host_catalog_registry()` plus all plugin `ComponentDef`
-/// installers. Upgrades `"Switch"` opportunistically when `session` has a native
-/// `"switch"` view, while honoring explicit `plugin.system_components` under `strict`.
+/// Build a Styled `KitEnv` over `host_catalog_registry()` plus all plugin
+/// `ComponentDef` installers. `strict` is retained for signature compatibility.
 pub fn[Node] PluginBundle::build_kit_env(
   self : PluginBundle[Node],
-  session : @UiHost.UiHostSession[Node],
+  _session : @UiHost.UiHostSession[Node],
   skin? : @UiKitSkinCore.Skin,
   strict~ : Bool = true,
   dark~ : Bool = false,
   window_active~ : Bool = true,
 ) -> Result[@UiKitAuthoring.KitEnv, PluginError] {
+  ignore(strict)
   let reg = @UiKitHost.host_catalog_registry()
   for p in self.plugins {
     for installer in p.kit_defs {
@@ -459,34 +459,15 @@ pub fn[Node] PluginBundle::build_kit_env(
       }
     }
   }
-  let explicit_sys : Array[String] = []
-  for p in self.plugins {
-    for c in p.system_components {
-      if !explicit_sys.contains(c) {
-        explicit_sys.push(c)
-      }
-    }
-  }
-  let mut env = match
-    @UiKitHost.authoring_system_env(
-      session,
-      skin?,
-      registry=reg,
-      components=explicit_sys,
-      strict~,
+  Ok(
+    @UiKitAuthoring.KitEnv::new(
+      skin.unwrap_or(@UiKitSkinCore.default_skin()),
+      reg,
+      @UiKitSpec.AgentRegistry::new(),
       dark~,
       window_active~,
-    ) {
-    Ok(e) => e
-    Err(e) => return Err(KitEnvError(e))
-  }
-  if !explicit_sys.contains("Switch") && session.has_native_view("switch") {
-    match env.with_binding("Switch", @UiKitAuthoring.Realization::System) {
-      Ok(upgraded) => env = upgraded
-      Err(_) => ()
-    }
-  }
-  Ok(env)
+    ),
+  )
 }
 
 ///|
