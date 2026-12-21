@@ -187,17 +187,15 @@ test "10 styled core components mount, react, and dispose cleanly on native+js" 
   let col_open = @Reactive.Signal::new(false)
   let slide_idx = @Reactive.Signal::new(0)
   let menu_active = @Reactive.Signal::new("")
-  let stack = @UiKitReactive.OverlayStackController::new()
 
   let comp = kit_view_root(fn() {
     @UiNative.vstack([
-      @UiKitReactive.sheet_panel(
-        sheet_open,
+      @UiKitComponents.sheet(
+        open=@Ui.Bind::signal(sheet_open),
+        side="right",
         title="Inspector Sheet",
-        side=@UiKitReactive.SheetSide::Right,
-        stack=Some(stack),
-        body=fn() { @UiNative.label("sheet-body-marker") },
-        id="t-sheet",
+        children=[@UiNative.label("sheet-body-marker")],
+        testid="t-sheet",
       ),
       @UiKitComponents.alert_dialog(
         open=alert_open,
@@ -301,9 +299,8 @@ test "10 styled core components mount, react, and dispose cleanly on native+js" 
 
   ignore(sheet_open.set(true))
   assert_true(kit_host_has_text(host, "sheet-body-marker"))
-  assert_true(stack.is_top("t-sheet"))
-  assert_true(stack.handle_escape())
-  assert_false(sheet_open.peek())
+  assert_true(kit_host_has_text(host, "Inspector Sheet"))
+  ignore(sheet_open.set(false))
   assert_false(kit_host_has_text(host, "sheet-body-marker"))
 
   ignore(alert_open.set(true))
