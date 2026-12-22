@@ -856,6 +856,13 @@ fn[Node] update_node_tracked_states(
     } else if had_fw && !has_fw && style_state.focus_within_tracked_count > 0 {
       style_state.focus_within_tracked_count -= 1
     }
+    // The host stops watching the pointer here, so it will not report that the
+    // pointer left: forget the hover now, or it comes back with the class.
+    if (live.tracked_states & @Tailwind.TW_STATE_HOVERED) != 0U &&
+      (next_tracked & @Tailwind.TW_STATE_HOVERED) == 0U &&
+      !(live.props.get("hover_enabled") is Some(HoverEnabled(true))) {
+      live.hovered = false
+    }
     live.tracked_states = next_tracked
     (host.set_tracked_states)(live.node, next_tracked)
     ensure_listener(live)
