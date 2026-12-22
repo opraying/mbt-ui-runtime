@@ -300,8 +300,11 @@ fn build_pan_config(
     Some(PanCapture(b)) => b
     _ => false
   }
-  let cancelable = match props.get("pan_cancelable") {
-    Some(PanCancelable(b)) => b
+  let cancelable = match
+    (props.get("pan_cancelable"), props.get("custom:pan_scrolls")) {
+    (Some(PanCancelable(b)), _) => b
+    // Scrolling is part of this drag.
+    (_, Some(CustomProp(_, Bool(true)))) => false
     _ => true
   }
   @UiHostCore.PanConfig::make(threshold~, axis~, capture~, cancelable~)
@@ -357,6 +360,8 @@ pub struct UiHostSession[Node] {
   priv frame_profiler : @Fabric.FrameProfiler
   priv now_us : () -> Int64
   priv hover_delay : HoverDelay
+  /// The drag that may scroll the view around it.
+  priv mut pan_scroll : PanScroll[Node]?
   /// Node that asked for the keyboard (`autofocus`) in the current batch.
   priv mut pending_autofocus : HostNode[Node]?
   /// Panels with a dialog role that appeared in the current batch.
@@ -723,6 +728,7 @@ fn[Node] UiHostSession::new_internal(
     frame_profiler,
     now_us,
     hover_delay: HoverDelay::new(),
+    pan_scroll: None,
     pending_autofocus: None,
     pending_dialogs: [],
     dialog_focus: [],
@@ -1213,7 +1219,9 @@ pub fn[Node] UiHostSession::has_active_animations(
   if self.disposed.val {
     return false
   }
-  if self.anim_registry.has_active() || self.hover_delay.pending is Some(_) {
+  if self.anim_registry.has_active() ||
+    self.hover_delay.pending is Some(_) ||
+    self.pan_scroll_runs() {
     return true
   }
   if self.host.motion is Some(_) {
@@ -1241,6 +1249,7 @@ pub fn[Node] UiHostSession::advance_frame_ms(
     return false
   }
   self.hover_delay.poll()
+  self.step_pan_scroll(dt_ms)
   self.in_advance_frame.val = true
   self.adv_reconcile_us.val = 0L
   self.adv_style_us.val = 0L
@@ -1304,7 +1313,7 @@ pub fn[Node] UiHostSession::advance_frame_ms(
     nodes_patched=self.adv_patched.val,
     nodes_created=self.adv_created.val,
   )
-  still_running || self.hover_delay.pending is Some(_)
+  still_running || self.hover_delay.pending is Some(_) || self.pan_scroll_runs()
 }
 
 ///|
@@ -1770,7 +1779,8 @@ fn[Node] UiHostSession::ensure_node_listener(
               Some(rec) if rec.config().cancelable => {
                 self.active_pan_owner.val = None
                 match rec.cancel() {
-                  Some((_, g)) => emit_to(owner, Pan(Cancel, g))
+                  Some((_, g)) =>
+                    emit_to(owner, Pan(Cancel, self.note_pan(owner, Cancel, g)))
                   None => ()
                 }
               }
@@ -1799,6 +1809,7 @@ fn[Node] UiHostSession::ensure_node_listener(
         phase : @UiHostCore.PanPhase,
         g : @UiHostCore.PanGesture,
       ) -> Unit {
+        let g = self.note_pan(live, phase, g)
         match phase {
           Start => {
             cancel_active_press()
@@ -2072,6 +2083,7 @@ fn[Node] UiHostSession::ensure_node_listener(
             }
           }
           emit_to(live, Scroll(x, y))
+          self.repeat_pan(live)
         }
         Custom(name, args) => {
           if name == "scroll_end" && live.scroll_echo is Some(_) {
@@ -3721,7 +3733,8 @@ pub fn[Node] UiHostSession::set_prop_on_node(
     key == "pan_threshold" ||
     key == "pan_axis" ||
     key == "pan_capture" ||
-    key == "pan_cancelable" {
+    key == "pan_cancelable" ||
+    key == "custom:pan_scrolls" {
     sync_pan_recognizer(live)
     self.ensure_node_listener(live)
   }
@@ -3923,7 +3936,8 @@ pub fn[Node] UiHostSession::remove_prop_on_node(
     key == "pan_threshold" ||
     key == "pan_axis" ||
     key == "pan_capture" ||
-    key == "pan_cancelable" {
+    key == "pan_cancelable" ||
+    key == "custom:pan_scrolls" {
     sync_pan_recognizer(live)
     self.ensure_node_listener(live)
   }
