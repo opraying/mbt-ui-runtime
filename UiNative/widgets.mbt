@@ -583,6 +583,7 @@ pub fn[Msg, R] divider(
 
 ///|
 /// Native popover trigger hosting floating `children` when `open` is `true` (`ui:popover`).
+/// The host layer itself is unstyled; `surface` is what paints the panel.
 pub fn[Msg, R] popover(
   open~ : Bool,
   on_toggle~ : Msg,
@@ -593,8 +594,8 @@ pub fn[Msg, R] popover(
   anchor_width? : Double,
   width? : Double,
   height? : Double,
-  surface? : SurfaceToken,
-  corner_radius? : Double,
+  surface~ : SurfaceToken = Popover,
+  corner_radius~ : Double = 10.0,
   disabled? : Bool,
   key? : String,
   testid? : String,
@@ -624,7 +625,7 @@ pub fn[Msg, R] popover(
     Option::None => ()
   }
   b = apply_identity(
-    apply_layout(b, width?, height?, surface?, corner_radius?),
+    apply_layout(b, width?, height?, surface~, corner_radius~),
     key,
     testid,
     ref_,
