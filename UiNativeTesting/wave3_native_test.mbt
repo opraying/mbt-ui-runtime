@@ -296,6 +296,7 @@ test "B-P1-NATIVE-02: UiNativeReconciler forwards role and aria-* attributes to 
         .attr("aria-label", "Submit Form")
         .attr("aria-checked", "true")
         .attr("aria-selected", "false")
+        .attr("aria-pressed", "false")
         .attr("data-testid", "a11y-box")
         .attr("data-state", "open")
         .to_node()
@@ -350,6 +351,12 @@ test "B-P1-NATIVE-02: UiNativeReconciler forwards role and aria-* attributes to 
     host.prop_of(box_id, "custom:aria_selected"),
     Some(
       @UiNativeReconciler.NativeProp::CustomProp("aria_selected", Str("false")),
+    ),
+  )
+  assert_eq(
+    host.prop_of(box_id, "custom:aria_pressed"),
+    Some(
+      @UiNativeReconciler.NativeProp::CustomProp("aria_pressed", Str("false")),
     ),
   )
   // Wave 2 forwards `data_state` to hosts so CSS-Native / SSR `[data-state="open"]` selectors match.

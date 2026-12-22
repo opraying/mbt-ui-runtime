@@ -431,6 +431,7 @@ fn[Node] flatten_rendered_memo(
       let mut has_aria_label = false
       let mut has_aria_checked = false
       let mut has_aria_selected = false
+      let mut has_aria_pressed = false
       let mut keep_alive = false
       let mut has_pad_nums = false
       let mut pad_top = 0.0
@@ -486,6 +487,12 @@ fn[Node] flatten_rendered_memo(
                 ),
               )
             }
+            ("aria-pressed" | "aria_pressed", Str(v)) if !v.is_empty() => {
+              has_aria_pressed = true
+              acc.push(
+                ("custom:aria_pressed", CustomProp("aria_pressed", Str(v))),
+              )
+            }
             ("aria-selected" | "aria_selected", Str(v)) if !v.is_empty() => {
               has_aria_selected = true
               acc.push(
@@ -518,6 +525,7 @@ fn[Node] flatten_rendered_memo(
                       CustomProp("aria_label", _) => has_aria_label = true
                       CustomProp("aria_checked", _) => has_aria_checked = true
                       CustomProp("aria_selected", _) => has_aria_selected = true
+                      CustomProp("aria_pressed", _) => has_aria_pressed = true
                       _ => ()
                     }
                   }
@@ -598,6 +606,12 @@ fn[Node] flatten_rendered_memo(
               has_aria_checked = true
               acc.push(
                 ("custom:aria_checked", CustomProp("aria_checked", Str(pair.1))),
+              )
+            }
+            "aria-pressed" if !has_aria_pressed => {
+              has_aria_pressed = true
+              acc.push(
+                ("custom:aria_pressed", CustomProp("aria_pressed", Str(pair.1))),
               )
             }
             "aria-selected" if !has_aria_selected => {
