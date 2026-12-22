@@ -116,6 +116,7 @@ fn[Node] render_kit_instance(
         variant=prop_str(props, "variant", default="primary"),
         size=prop_str(props, "size", default="md"),
         disabled=prop_bool(props, "disabled"),
+        loading=prop_bool(props, "loading"),
         on_press=fn(_) { reg.emit(id, "press", []) },
         testid=testid.unwrap_or(""),
       )
