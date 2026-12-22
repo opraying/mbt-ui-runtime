@@ -53,6 +53,8 @@ pub struct HostNode[Node] {
   mut tracked_states : UInt32
   mut resolved_layout : @Taffy.LayoutStyle?
   mut committed_visuals : @FabricStyle.NodeVisuals?
+  /// What `current_color` last drew with.
+  mut current_color : @TailwindTokens.RgbaColor?
   priv mut active_keyframe_anim : String?
   priv mut last_synced_keyframe : String?
   priv mut last_keyframe_w : Double
@@ -643,6 +645,7 @@ fn[Node] UiHostSession::new_internal(
     tracked_states: 0U,
     resolved_layout: None,
     committed_visuals: None,
+    current_color: None,
     active_keyframe_anim: None,
     last_synced_keyframe: None,
     last_keyframe_w: 0.0,
@@ -2566,6 +2569,7 @@ pub fn[Node] UiHostSession::create_host_node(
     tracked_states: 0U,
     resolved_layout: None,
     committed_visuals: None,
+    current_color: None,
     active_keyframe_anim: None,
     last_synced_keyframe: None,
     last_keyframe_w: 0.0,
@@ -3624,6 +3628,8 @@ pub fn[Node] UiHostSession::set_prop_on_node(
   }
   let was_open = live.props.get("open") is Some(Open(true))
   let was_on = live.props.get("checked") is Some(Checked(true))
+  // Read before the new value takes its place.
+  let last_command = live.props.get("custom:command")
   if key == "custom:animate_layout" && live.props.contains(key) {
     self.animate_this_layout(live)
   }
@@ -3684,7 +3690,7 @@ pub fn[Node] UiHostSession::set_prop_on_node(
       match live.kind {
         Custom(name) =>
           match self.host.custom_views.get(name) {
-            Some(spec) => (spec.set_prop)(live.node, prop)
+            Some(spec) => set_custom_view_prop(spec, live, prop)
             None => ()
           }
         _ => ()
@@ -3831,7 +3837,17 @@ pub fn[Node] UiHostSession::set_prop_on_node(
     match live.kind {
       Custom(name) =>
         match self.host.custom_views.get(name) {
-          Some(spec) => (spec.set_prop)(live.node, prop)
+          Some(spec) =>
+            if prop is CustomProp("command", Str(wire)) {
+              // What stands there from the start is where counting begins.
+              if last_command is Some(CustomProp(_, Str(last))) &&
+                last != wire &&
+                spec.run_command is Some(run) {
+                run_wire_command(live.node, run, wire)
+              }
+            } else {
+              set_custom_view_prop(spec, live, prop)
+            }
           None => ()
         }
       _ => ()
@@ -3848,6 +3864,32 @@ pub fn[Node] UiHostSession::set_prop_on_node(
       None => ()
     }
   }
+}
+
+///|
+/// Carry out a `command` prop: `"3 seek 12.5"`, a number that changes with each
+/// command, the name, and what it takes, if anything. A component has no handle
+/// on its view; this is how it says "go back" or "seek" all the same.
+fn[Node] run_wire_command(
+  node : Node,
+  run : (Node, String, @UiHostCore.HostPropValue) -> Result[
+    @UiHostCore.HostPropValue,
+    String,
+  ],
+  wire : String,
+) -> Unit {
+  guard wire.split_once(" ") is Some((_, rest)) else { return }
+  let (name, arg) = rest.split_once(" ").unwrap_or((rest, ""))
+  let value : @UiHostCore.HostPropValue = match arg {
+    "" | "true" => Bool(true)
+    "false" => Bool(false)
+    _ =>
+      match @UiHostCore.parse_double_wire(arg) {
+        Some(n) => Num(n)
+        None => Str(arg.to_owned())
+      }
+  }
+  ignore(run(node, name.to_owned(), value))
 }
 
 ///|
@@ -5179,6 +5221,7 @@ fn[Node] UiHostSession::teardown_os_views_hidden(
     live.last_scroll_scale = 0.0
     live.last_popover_size = None
     live.committed_visuals = None
+    live.current_color = None
     live.active_keyframe_anim = None
     live.last_synced_keyframe = None
     live.last_keyframe_w = 0.0
@@ -5232,7 +5275,7 @@ fn[Node] UiHostSession::materialize_single_view(
     match live.kind {
       Custom(name) =>
         match self.host.custom_views.get(name) {
-          Some(spec) => (spec.set_prop)(live.node, prop)
+          Some(spec) => set_custom_view_prop(spec, live, prop)
           None => ()
         }
       _ => ()

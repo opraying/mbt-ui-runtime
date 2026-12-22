@@ -894,7 +894,7 @@ fn[Node] finalize_pending_visuals(
     for item in pending {
       let (live, vis, patch) = item
       if !live.disposed {
-        (host.apply_visuals)(live.node, vis, patch)
+        apply_node_visuals(host, live, vis, patch)
       }
     }
   }
@@ -1662,7 +1662,7 @@ fn[Node] resolve_single_styled_node(
     if defer_apply {
       style_state.pending_visual_applies.push((live, effective_visuals, vpatch))
     } else {
-      (host.apply_visuals)(live.node, effective_visuals, vpatch)
+      apply_node_visuals(host, live, effective_visuals, vpatch)
     }
     match (host.motion, prev_visuals, delegated_tr) {
       (Some(_m), Some(prev_vis), Some(tr)) =>
@@ -1909,7 +1909,7 @@ fn[Node] resolve_style_subtree(
       !live.last_rich_resolved.is_empty()
     let apply_inherited_label = !self_styled &&
       has_inherited_text &&
-      (live.kind == Label || live.kind == Paragraph || live.kind is Heading(_))
+      shows_text_looks(live)
     if !self_styled && !apply_inherited_label {
       live.last_node_inherited = None
       live.last_child_inherited = None
@@ -1941,7 +1941,7 @@ fn[Node] resolve_style_subtree(
           if defer_apply {
             style_state.pending_visual_applies.push((live, reset_vis, vpatch))
           } else {
-            (host.apply_visuals)(live.node, reset_vis, vpatch)
+            apply_node_visuals(host, live, reset_vis, vpatch)
           }
         }
         live.committed_visuals = None
@@ -2073,7 +2073,7 @@ fn[Node] run_targeted_style_pass(
     !live.last_rich_resolved.is_empty()
   let apply_inherited_label = !self_styled &&
     inherited_has_text_overrides(node_inherited) &&
-    (live.kind == Label || live.kind == Paragraph || live.kind is Heading(_))
+    shows_text_looks(live)
   if !self_styled && !apply_inherited_label {
     return false
   }
@@ -2227,7 +2227,7 @@ fn[Node] step_style_transitions(
         if changed {
           live.committed_visuals = Some(next_vis)
           style_state.patches_applied += 1
-          (host.apply_visuals)(live.node, next_vis, patch)
+          apply_node_visuals(host, live, next_vis, patch)
         }
       }
       _ => ()

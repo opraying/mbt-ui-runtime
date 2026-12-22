@@ -76,6 +76,7 @@ pub struct HostNode[Node] {
   mut tracked_states : UInt32
   mut resolved_layout : @Taffy.LayoutStyle?
   mut committed_visuals : @FabricStyle.NodeVisuals?
+  mut current_color : @TailwindTokens.RgbaColor?
   mut last_node_inherited : @FabricStyle.InheritedContext?
   mut last_child_inherited : @FabricStyle.InheritedContext?
   mut last_pos_mask : UInt32

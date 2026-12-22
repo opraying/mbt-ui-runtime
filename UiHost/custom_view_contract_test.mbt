@@ -200,3 +200,47 @@ test "custom view contract: unregistered name is an empty view, one diagnostic, 
   assert_eq(diags.length(), 1)
   session.dispose()
 }
+
+///|
+test "command prop: each new value is one command, the first only counts" {
+  let mock = @HostTesting.MockNativeHost::new(
+    viewport_w=200.0,
+    viewport_h=100.0,
+  )
+  let ops = mock.host_ops()
+  let ran : Array[String] = []
+  ops.custom_views["probe"] = @UiHostCore.HostCustomViewSpec::make(
+    create=fn() { (ops.create_node)(Custom("probe")) },
+    run_command=fn(_n, name, arg) {
+      ran.push(
+        match arg {
+          Num(n) => "\{name} \{n}"
+          Str(s) => "\{name} '\{s}'"
+          Bool(b) => "\{name} \{b}"
+          Bytes(_) => name
+        },
+      )
+      Ok(Bool(true))
+    },
+  )
+  let session = @UiHost.UiHostSession::new(ops)
+  let view = session.create_node(Custom("probe"))
+  let say = fn(wire : String) {
+    session.set_raw_prop(view, "command", Str(wire))
+  }
+  say("0")
+  session.insert_before(session.root_id(), view)
+  session.flush()
+  assert_eq(ran, [])
+  say("1 seek 12.5")
+  say("1 seek 12.5")
+  say("2 go_back")
+  say("3 eval_js a b")
+  debug_inspect(
+    ran,
+    content=(
+      #|["seek 12.5", "go_back true", "eval_js 'a b'"]
+    ),
+  )
+  session.dispose()
+}
