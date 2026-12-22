@@ -4103,7 +4103,7 @@ pub fn[Node] UiHostSession::set_host_node_events(
 ///|
 /// Tell the host which event families `live` has its own handlers for
 /// (`press`: `click` / `press`; `key`: `keydown` / `keyup`; `context_menu`:
-/// `contextmenu`). Native dispatch
+/// `contextmenu`; `copy`: `copy`). Native dispatch
 /// is target-only, so the host makes a node with a press handler the press
 /// target for clicks inside it, and may route window-level keys (Escape in an
 /// open top-layer overlay) to the nearest key handler.
@@ -4113,10 +4113,12 @@ pub fn[Node] UiHostSession::set_host_node_handled_events(
   press~ : Bool,
   key~ : Bool,
   context_menu~ : Bool = false,
+  copy~ : Bool = false,
 ) -> Unit {
   let mask = (if press { @HostDriverCore.HOST_HANDLES_PRESS } else { 0U }) |
     (if key { @HostDriverCore.HOST_HANDLES_KEY } else { 0U }) |
-    (if context_menu { @HostDriverCore.HOST_HANDLES_CONTEXT_MENU } else { 0U })
+    (if context_menu { @HostDriverCore.HOST_HANDLES_CONTEXT_MENU } else { 0U }) |
+    (if copy { @HostDriverCore.HOST_HANDLES_COPY } else { 0U })
   if live.handled_events == mask {
     return
   }

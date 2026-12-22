@@ -137,6 +137,13 @@ pub fn MockNativeHost::double_click(
 }
 
 ///|
+/// The Copy command (Command+C) for `node_id`, which has a `copy` handler. What
+/// it copied is in `clipboard_text`.
+pub fn MockNativeHost::copy(self : MockNativeHost, node_id : Int32) -> Unit {
+  self.emit(node_id, Custom("copy", []))
+}
+
+///|
 /// Hold modifier keys: the clicks and key presses that follow carry them,
 /// until this is called again.
 pub fn MockNativeHost::hold_modifiers(

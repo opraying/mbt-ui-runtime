@@ -1616,6 +1616,13 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
         )
       PointerCancel =>
         dispatch_any(["pointercancel"], @Ui.DomEventPayload::make())
+      Custom("copy", []) => {
+        let payload = @Ui.DomEventPayload::make()
+        dispatch_any(["copy"], payload)
+        if payload.copied_text() is Some(text) {
+          ignore(session.run_host_effect("copy_clipboard", text))
+        }
+      }
       Custom(name, args) => {
         // The DOM event for the scroll wheel, from the input stream.
         if name == @UiHostCore.INPUT_EVENT_NAME &&
@@ -1787,11 +1794,13 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
       let mut handles_press = false
       let mut handles_key = false
       let mut handles_context_menu = false
+      let mut handles_copy = false
       for ev in events {
         match ev.0 {
           "click" | "press" | "dblclick" => handles_press = true
           "keydown" | "keyup" => handles_key = true
           "contextmenu" => handles_context_menu = true
+          "copy" => handles_copy = true
           _ => ()
         }
       }
@@ -1800,6 +1809,7 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
         press=handles_press,
         key=handles_key,
         context_menu=handles_context_menu,
+        copy=handles_copy,
       )
       let mut has_layout = false
       let mut has_wheel = false

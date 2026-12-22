@@ -110,6 +110,14 @@ pub const HOST_HANDLES_KEY : UInt32 = 2
 pub const HOST_HANDLES_CONTEXT_MENU : UInt32 = 4
 
 ///|
+/// `HostOps::set_handled_events` bit: the node has a `copy` handler. A host
+/// reports the platform's Copy command (Command+C, the Edit menu) as
+/// `Custom("copy", [])` on the innermost such node around what has the
+/// keyboard, unless a text selection answers to it. The text comes back
+/// through the `copy_clipboard` effect.
+pub const HOST_HANDLES_COPY : UInt32 = 8
+
+///|
 /// Backend-agnostic capability table implemented by macOS AppKit, Linux GTK4, JS/Web, or MockNativeHost.
 pub struct HostOps[Node] {
   root_node : () -> Node

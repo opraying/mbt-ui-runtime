@@ -91,3 +91,34 @@ test "dblclick and wheel come as on the web" {
   assert_eq(log, ["click", "click", "click", "dblclick", "wheel 30 -4 false"])
   root.dispose()
 }
+
+///|
+test "a copy handler decides what goes to the clipboard" {
+  let text = Ref("")
+  let comp : @Ui.UiComp[Unit, Unit, Unit, @Ui.NoEnv] = @Ui.UiComp::make(
+    "Copy",
+    init=fn(ctx) { ctx.set(()) },
+    update=fn(ctx, _) { ctx.set(()) },
+    view=fn(_, _) {
+      @Ui.ViewBuilder::make("ui:vstack")
+      .prop_str("testid", "list")
+      .on_ex("copy", fn(ev) {
+        if !text.val.is_empty() {
+          ev.set_clipboard_text(text.val)
+        }
+        None
+      })
+      .children([])
+    },
+  )
+  let (host, root) = @UiNativeTesting.mount_root(comp, ())
+  let list = host.node_by_testid("list").unwrap()
+  text.val = "a\tb"
+  host.copy(list)
+  assert_eq(host.clipboard_text(), "a\tb")
+  // Nothing to copy leaves the clipboard alone.
+  text.val = ""
+  host.copy(list)
+  assert_eq(host.clipboard_text(), "a\tb")
+  root.dispose()
+}

@@ -200,6 +200,7 @@ pub fn MockNativeHost::children_of(Self, Int32) -> Array[Int32]
 pub fn MockNativeHost::click(Self, Int32) -> Unit
 pub fn MockNativeHost::clipboard_text(Self) -> String
 pub fn MockNativeHost::commit_count(Self) -> Int32
+pub fn MockNativeHost::copy(Self, Int32) -> Unit
 pub fn MockNativeHost::created_count(Self) -> Int32
 pub fn MockNativeHost::custom_view_names(Self) -> Array[String]
 pub fn MockNativeHost::define_view(Self, String, @UiHostCore.HostCustomViewSpec[Int32]) -> Unit
