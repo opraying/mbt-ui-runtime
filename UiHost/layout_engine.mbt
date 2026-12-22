@@ -2207,6 +2207,17 @@ fn[Node] layout_scroll_subpass(
         } else {
           Auto
         },
+        // A `max-h` limits the viewport, not what scrolls in it.
+        max_width: if horizontal {
+          Auto
+        } else {
+          rl.max_width
+        },
+        max_height: if horizontal {
+          rl.max_height
+        } else {
+          Auto
+        },
         padding: pad,
         margin: @Taffy.Edges::zero(),
         position: Relative,
@@ -3695,6 +3706,16 @@ fn[Node] compute_fresh_layout_rects_impl(
                 },
                 height: if horizontal {
                   Length(box_.height)
+                } else {
+                  Auto
+                },
+                max_width: if horizontal {
+                  Auto
+                } else {
+                  rl.max_width
+                },
+                max_height: if horizontal {
+                  rl.max_height
                 } else {
                   Auto
                 },
