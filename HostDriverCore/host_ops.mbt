@@ -118,6 +118,13 @@ pub const HOST_HANDLES_CONTEXT_MENU : UInt32 = 4
 pub const HOST_HANDLES_COPY : UInt32 = 8
 
 ///|
+/// `HostOps::set_handled_events` bit: the node has a handler for the pointer
+/// itself (`pointerdown`, `pointermove`, `pointerup`, a pan). A custom view
+/// with neither this nor `HOST_HANDLES_PRESS` is a picture: a press on it is a
+/// press on the pressable around it.
+pub const HOST_HANDLES_POINTER : UInt32 = 16
+
+///|
 /// Backend-agnostic capability table implemented by macOS AppKit, Linux GTK4, JS/Web, or MockNativeHost.
 pub struct HostOps[Node] {
   root_node : () -> Node

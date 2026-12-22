@@ -1811,13 +1811,17 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
       let mut handles_key = false
       let mut handles_context_menu = false
       let mut handles_copy = false
+      let mut handles_pointer = false
       for ev in events {
         match ev.0 {
           "click" | "press" | "dblclick" => handles_press = true
           "keydown" | "keyup" => handles_key = true
           "contextmenu" => handles_context_menu = true
           "copy" => handles_copy = true
-          _ => ()
+          name =>
+            if name.has_prefix("pointer") || name.has_prefix("pan") {
+              handles_pointer = true
+            }
         }
       }
       session.set_host_node_handled_events(
@@ -1826,6 +1830,7 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
         key=handles_key,
         context_menu=handles_context_menu,
         copy=handles_copy,
+        pointer=handles_pointer,
       )
       let mut has_layout = false
       let mut has_wheel = false
