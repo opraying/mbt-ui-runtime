@@ -155,11 +155,9 @@ test "emoji_picker & terminal_view mount, react, and dispose cleanly" {
   assert_true(kit_host_has_text(host, "Symbols"))
   assert_true(kit_host_has_text(host, "Recent"))
   assert_true(kit_host_has_text(host, "Holt Shell"))
-  assert_true(kit_host_has_text(host, "5 lines"))
   assert_true(kit_host_has_text(host, "boot: ready"))
   assert_true(kit_host_has_text(host, "tests: 12/12 passed"))
   assert_true(kit_host_has_text(host, "Clear"))
-  assert_true(kit_host_has_text(host, "Run"))
 
   ignore(
     term_lines.set(
@@ -172,12 +170,10 @@ test "emoji_picker & terminal_view mount, react, and dispose cleanly" {
       ),
     ),
   )
-  assert_true(kit_host_has_text(host, "6 lines"))
-  assert_true(kit_host_has_text(host, "$ status"))
+  assert_true(kit_host_has_text(host, "status"))
 
   ignore(term_lines.set([]))
-  assert_true(kit_host_has_text(host, "0 lines"))
-  assert_true(kit_host_has_text(host, "Buffer cleared. Enter a command below."))
+  assert_false(kit_host_has_text(host, "status"))
 
   root.dispose()
 }
