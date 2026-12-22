@@ -360,6 +360,8 @@ pub struct UiHostSession[Node] {
   priv frame_profiler : @Fabric.FrameProfiler
   priv now_us : () -> Int64
   priv hover_delay : HoverDelay
+  /// Views waiting for their `elapse_ms`.
+  priv elapsing : Array[Elapsing[Node]]
   /// The drag that may scroll the view around it.
   priv mut pan_scroll : PanScroll[Node]?
   priv mut pan_hold : PanHold[Node]?
@@ -729,6 +731,7 @@ fn[Node] UiHostSession::new_internal(
     frame_profiler,
     now_us,
     hover_delay: HoverDelay::new(),
+    elapsing: [],
     pan_scroll: None,
     pan_hold: None,
     pending_autofocus: None,
@@ -1223,6 +1226,7 @@ pub fn[Node] UiHostSession::has_active_animations(
   }
   if self.anim_registry.has_active() ||
     self.hover_delay.pending is Some(_) ||
+    !self.elapsing.is_empty() ||
     self.pan_scroll_runs() ||
     self.pan_hold_waits() {
     return true
@@ -1252,6 +1256,7 @@ pub fn[Node] UiHostSession::advance_frame_ms(
     return false
   }
   self.hover_delay.poll()
+  self.poll_elapsing()
   self.step_pan_scroll(dt_ms)
   self.step_pan_hold()
   self.in_advance_frame.val = true
@@ -1319,6 +1324,7 @@ pub fn[Node] UiHostSession::advance_frame_ms(
   )
   still_running ||
   self.hover_delay.pending is Some(_) ||
+  !self.elapsing.is_empty() ||
   self.pan_scroll_runs() ||
   self.pan_hold_waits()
 }
@@ -3659,6 +3665,9 @@ pub fn[Node] UiHostSession::set_prop_on_node(
   if key == "custom:role" &&
     prop is CustomProp(_, Str("dialog" | "alertdialog")) {
     self.pending_dialogs.push(live)
+  }
+  if key == "custom:elapse_ms" && prop is CustomProp(_, Num(ms)) {
+    self.start_elapsing(live, ms)
   }
   if key == "custom:reveal" && prop is CustomProp(_, Bool(true)) {
     self.pending_reveal = Some(live)
