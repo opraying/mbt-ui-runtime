@@ -2908,6 +2908,10 @@ fn[Node] UiHostSession::flush_retiring_children(
 }
 
 ///|
+/// How long `animate_layout` takes by itself.
+const LAYOUT_CHANGE_MS : Double = 200.0
+
+///|
 /// The refresh row takes this long to open or close.
 const REFRESH_ROW_MS : Double = 220.0
 
@@ -2972,6 +2976,27 @@ fn[Node] UiHostSession::close_popover(
   // Give the keyboard and pointer back now; only the picture stays.
   (self.host.set_prop)(live.node, CustomProp("closing", Bool(true)))
   true
+}
+
+///|
+/// `animate_layout` holds a value of the view's own ("open", "closed"). When it
+/// changes, everything the change moves or resizes gets there in motion, as
+/// under `with_animation`: what is folded out, and what lies below it.
+/// `animate_layout_ms` sets how long it takes.
+fn[Node] UiHostSession::animate_this_layout(
+  self : UiHostSession[Node],
+  live : HostNode[Node],
+) -> Unit {
+  if self.reduce_motion_val || self.pending_tx_anim.val is Some(_) {
+    return
+  }
+  let ms = match live.props.get("custom:animate_layout_ms") {
+    Some(CustomProp(_, Num(n))) => n
+    _ => LAYOUT_CHANGE_MS
+  }
+  self.pending_tx_anim.val = Some(
+    @UiHostCore.anim_timing(duration_ms=ms, easing=EaseOut),
+  )
 }
 
 ///|
@@ -3593,6 +3618,9 @@ pub fn[Node] UiHostSession::set_prop_on_node(
   }
   let was_open = live.props.get("open") is Some(Open(true))
   let was_on = live.props.get("checked") is Some(Checked(true))
+  if key == "custom:animate_layout" && live.props.contains(key) {
+    self.animate_this_layout(live)
+  }
   self.batch_nodes_patched.val += 1
   if is_legacy_style_prop_key(key) && !live.props.contains(key) {
     live.legacy_style_prop_count += 1

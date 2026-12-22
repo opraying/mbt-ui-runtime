@@ -296,8 +296,9 @@ test "10 styled core components mount, react, and dispose cleanly on native+js" 
   assert_true(kit_host_has_text(host, "Concurrency"))
   assert_true(kit_host_has_text(host, "Advanced Options"))
   assert_false(kit_host_has_text(host, "collapsible-body-marker"))
+  // The slides lie in one row that moves, so all are there.
   assert_true(kit_host_has_text(host, "slide-zero-marker"))
-  assert_false(kit_host_has_text(host, "slide-one-marker"))
+  assert_true(kit_host_has_text(host, "slide-two-marker"))
   assert_true(kit_host_has_text(host, "+2"))
   assert_true(kit_host_has_text(host, "Documentation ↗"))
   assert_true(kit_host_has_text(host, "16:9 media"))
@@ -313,7 +314,6 @@ test "10 styled core components mount, react, and dispose cleanly on native+js" 
 
   ignore(slide_idx.set(1))
   assert_true(kit_host_has_text(host, "slide-one-marker"))
-  assert_false(kit_host_has_text(host, "slide-zero-marker"))
 
   ignore(sheet_open.set(true))
   assert_true(kit_host_has_text(host, "sheet-body-marker"))
