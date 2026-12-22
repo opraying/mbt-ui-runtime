@@ -1494,8 +1494,19 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
         on_event()
       }
     }
+    fn with_modifiers(key : String) -> @Ui.DomEventPayload {
+      let mods = session.event_modifiers()
+      @Ui.DomEventPayload::make(
+        key~,
+        ctrl_key=mods.control,
+        meta_key=mods.meta,
+        shift_key=mods.shift,
+        alt_key=mods.alt,
+      )
+    }
+
     match ev {
-      Press => dispatch_any(["click", "press"], @Ui.DomEventPayload::make())
+      Press => dispatch_any(["click", "press"], with_modifiers(""))
       PressIn => dispatch_any(["press_in"], @Ui.DomEventPayload::make())
       PressOut => dispatch_any(["press_out"], @Ui.DomEventPayload::make())
       Hover(entered) =>
@@ -1519,7 +1530,7 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
       Refresh => dispatch_any(["refresh"], @Ui.DomEventPayload::make())
       Dismiss => dispatch_any(["dismiss"], @Ui.DomEventPayload::make())
       KeyDown(k) => {
-        let payload = @Ui.DomEventPayload::make(key=k)
+        let payload = with_modifiers(k)
         dispatch_any(["keydown"], payload)
         // Return in a text input nobody took goes on to what is around it, up
         // to its dialog: that is where the default action lives.

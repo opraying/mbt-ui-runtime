@@ -52,6 +52,7 @@ pub struct MockNativeHost {
   priv mut viewport_h : Double
   priv mut scale : Double
   priv titlebar_safe_left : Double
+  priv mut modifiers : @UiHostCore.InputModifiers
 }
 
 ///|
@@ -117,7 +118,21 @@ pub fn MockNativeHost::new(
     viewport_h,
     scale,
     titlebar_safe_left,
+    modifiers: @UiHostCore.InputModifiers::none(),
   }
+}
+
+///|
+/// Hold modifier keys: the clicks and key presses that follow carry them,
+/// until this is called again.
+pub fn MockNativeHost::hold_modifiers(
+  self : MockNativeHost,
+  shift~ : Bool = false,
+  control~ : Bool = false,
+  alt~ : Bool = false,
+  meta~ : Bool = false,
+) -> Unit {
+  self.modifiers = { shift, control, alt, meta, }
 }
 
 ///|
@@ -365,6 +380,7 @@ pub fn MockNativeHost::host_ops_with(
   schedule_frame? : ((Double) -> Unit) -> Unit,
 ) -> @HostDriverCore.HostOps[Int32] {
   @HostDriverCore.HostOps::make(
+    event_modifiers=fn() { self.modifiers },
     root_node=fn() { self.root_node_id },
     create_node=fn(kind) {
       let id = self.next_id

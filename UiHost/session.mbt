@@ -3990,6 +3990,14 @@ pub fn[Node] UiHostSession::remove_prop(
 }
 
 ///|
+/// Modifier keys held during the event being delivered.
+pub fn[Node] UiHostSession::event_modifiers(
+  self : UiHostSession[Node],
+) -> @UiHostCore.InputModifiers {
+  (self.host.event_modifiers)()
+}
+
+///|
 /// Set per-node host event callback and update native listener attachment.
 pub fn[Node] UiHostSession::set_event_listener(
   self : UiHostSession[Node],

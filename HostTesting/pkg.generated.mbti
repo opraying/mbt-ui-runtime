@@ -212,6 +212,7 @@ pub fn MockNativeHost::frame_of(Self, Int32) -> @Taffy.Rect?
 pub fn MockNativeHost::frame_updates_of(Self, Int32) -> Int32
 pub fn MockNativeHost::front_child_of(Self, Int32) -> Int32?
 pub fn MockNativeHost::has_custom_view(Self, String) -> Bool
+pub fn MockNativeHost::hold_modifiers(Self, shift? : Bool, control? : Bool, alt? : Bool, meta? : Bool) -> Unit
 pub fn MockNativeHost::host_ops(Self) -> @HostDriverCore.HostOps[Int32]
 pub fn MockNativeHost::host_ops_with(Self, schedule_flush? : (() -> Unit) -> Unit, schedule_frame? : ((Double) -> Unit) -> Unit) -> @HostDriverCore.HostOps[Int32]
 pub fn MockNativeHost::hover(Self, Int32, Bool) -> Unit

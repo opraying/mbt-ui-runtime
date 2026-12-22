@@ -165,6 +165,9 @@ pub struct HostOps[Node] {
   prepare_for_recycle : (@UiHostCore.NativeKind, Node) -> Unit
   /// Optional hook invoked right before a pooled OS view is handed to a newly created `HostNode`.
   on_reuse_recycled : (@UiHostCore.NativeKind, Node) -> Unit
+  /// Modifier keys held during the event being delivered: `click` and
+  /// `keydown` carry them to the app.
+  event_modifiers : () -> @UiHostCore.InputModifiers
 }
 
 ///|
@@ -203,6 +206,7 @@ pub fn[Node] HostOps::make(
   should_recycle? : (@UiHostCore.NativeKind, Node) -> Bool,
   prepare_for_recycle? : (@UiHostCore.NativeKind, Node) -> Unit,
   on_reuse_recycled? : (@UiHostCore.NativeKind, Node) -> Unit,
+  event_modifiers? : () -> @UiHostCore.InputModifiers,
 ) -> HostOps[Node] {
   {
     root_node,
@@ -246,6 +250,9 @@ pub fn[Node] HostOps::make(
     should_recycle: should_recycle.unwrap_or(fn(_kind, _node) { false }),
     prepare_for_recycle: prepare_for_recycle.unwrap_or(fn(_kind, _node) { () }),
     on_reuse_recycled: on_reuse_recycled.unwrap_or(fn(_kind, _node) { () }),
+    event_modifiers: event_modifiers.unwrap_or(fn() {
+      @UiHostCore.InputModifiers::none()
+    }),
   }
 }
 
