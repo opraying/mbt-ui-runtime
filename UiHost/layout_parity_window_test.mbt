@@ -151,3 +151,40 @@ test "UiHostSession::compute_fresh_layout_rects preserves Scroll document paddin
   }
   session.dispose()
 }
+
+///|
+test "An open popover grows to what it opens from, and follows it" {
+  let mock = @HostTesting.MockNativeHost::new(
+    viewport_w=480.0,
+    viewport_h=360.0,
+    scale=2.0,
+  )
+  let session = @UiHost.UiHostSession::new(mock.host_ops())
+  session.begin_batch()
+  let root = session.create_node(VStack)
+  session.set_class(root, "flex flex-col items-start")
+  let field = session.create_node(VStack)
+  session.set_class(field, "w-[260px] h-8")
+  let pop = session.create_node(Popover)
+  session.set_prop(pop, Open(true))
+  session.set_prop(pop, Align(Start))
+  session.set_raw_prop(pop, "grow_to_anchor", Bool(true))
+  let panel = session.create_node(VStack)
+  session.set_class(panel, "min-w-[100px] h-20")
+  session.insert_before(session.root_id(), root)
+  session.insert_before(root, field)
+  session.insert_before(root, pop)
+  session.insert_before(pop, panel)
+  session.end_batch()
+  let width = fn() { session.snapshot_layout_rects()[panel].w }
+  assert_eq(width(), 260.0)
+  assert_eq(session.compute_fresh_layout_rects()[panel].w, 260.0)
+  // Wider or narrower with it, but never less than its own.
+  for change in [("w-[320px] h-8", 320.0), ("w-[60px] h-8", 100.0)] {
+    session.begin_batch()
+    session.set_class(field, change.0)
+    session.end_batch()
+    assert_eq(width(), change.1)
+  }
+  session.dispose()
+}

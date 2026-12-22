@@ -1680,6 +1680,7 @@ fn[Node] apply_rounded_frames_direct(
           Some(sid) => engine.tree.dirty(sid) || engine.tree.stale(sid)
           None => false
         }
+        let anchor_w = anchor_min_width(live, nodes, fn(n) { n.last_frame })
         // G-01 fast path: skip clean subtrees whose Taffy state, origin snap,
         // sub-layout root, and descendant dirty bits are all unchanged.
         if !force_emit &&
@@ -1687,6 +1688,7 @@ fn[Node] apply_rounded_frames_direct(
           live.last_frame is Some(_) &&
           !needs_report &&
           !sub_stale &&
+          anchor_w == live.last_popover_anchor_w &&
           !engine.tree.stale(lid) &&
           !live.descendant_layout_dirty {
           continue
@@ -1946,8 +1948,10 @@ fn[Node] apply_rounded_frames_direct(
               frame_changed ||
               sub_stale ||
               had_desc_dirty ||
+              anchor_w != live.last_popover_anchor_w ||
               live.last_popover_size is None
             if pop_needs {
+              live.last_popover_anchor_w = anchor_w
               layout_popover_subpass(
                 host,
                 engine,
@@ -2290,6 +2294,52 @@ fn[Node] layout_scroll_subpass(
 }
 
 ///|
+/// The least width of an open popover with `grow_to_anchor`: that of what it
+/// opens from, so that the list of a select is not narrower than its field. That
+/// is the sibling right before it (`[trigger, popover]`).
+fn[Node] anchor_min_width(
+  live : HostNode[Node],
+  siblings : Array[HostNode[Node]],
+  frame_of : (HostNode[Node]) -> @Taffy.Rect?,
+) -> Double {
+  guard live.kind == Popover &&
+    live.props.get("open") is Some(Open(true)) &&
+    live.props.get("custom:grow_to_anchor") is Some(CustomProp(_, Bool(true))) else {
+    return 0.0
+  }
+  let mut width = 0.0
+  for node in siblings {
+    if node.id == live.id {
+      break
+    }
+    if node.kind != Popover &&
+      !node.disposed &&
+      frame_of(node) is Some(rect) &&
+      rect.h > 0.0 {
+      width = rect.w
+    }
+  }
+  width
+}
+
+///|
+/// `style` no narrower than `width`, with what is in it as wide. (`align` of a
+/// popover is about its anchor, not about its content.)
+fn at_least_wide(
+  style : @Taffy.LayoutStyle,
+  width : Double,
+) -> @Taffy.LayoutStyle {
+  if width <= 0.0 {
+    return style
+  }
+  let least = match style.min_width {
+    Length(own) => own.max(width)
+    _ => width
+  }
+  { ..style, min_width: Length(least), align_items: Stretch, }
+}
+
+///|
 fn[Node] layout_popover_subpass(
   host : @HostDriverCore.HostOps[Node],
   engine : LayoutEngine[Node],
@@ -2378,6 +2428,7 @@ fn[Node] layout_popover_subpass(
         margin: @Taffy.Edges::zero(),
         position: Relative,
       }
+      let pop_style = at_least_wide(pop_style, live.last_popover_anchor_w)
       engine.tree.set_style(sub_lid, pop_style)
       let avail : @Taffy.SizeSpace = {
         width: match explicit_w {
@@ -3866,6 +3917,10 @@ fn[Node] compute_fresh_layout_rects_impl(
                 margin: @Taffy.Edges::zero(),
                 position: Relative,
               }
+              let pop_style = at_least_wide(
+                pop_style,
+                anchor_min_width(live, nodes, fn(n) { rects.get(n.id) }),
+              )
               let sub_lid = scratch.new_leaf(pop_style)
               let sub_cids = build_subtree(
                 live.children,

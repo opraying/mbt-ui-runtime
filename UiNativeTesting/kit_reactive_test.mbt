@@ -149,10 +149,10 @@ test "emoji_picker & terminal_view mount, react, and dispose cleanly" {
   })
   let (host, root) = @UiNativeTesting.mount_root(comp, ())
 
-  assert_true(kit_host_has_text(host, "Smileys"))
-  assert_true(kit_host_has_text(host, "Gestures"))
-  assert_true(kit_host_has_text(host, "Objects"))
-  assert_true(kit_host_has_text(host, "Symbols"))
+  // A tab per group, by picture, and the pictures of the first group.
+  for text in ["👋", "🍎", "❤️", "😂"] {
+    assert_true(kit_host_has_text(host, text))
+  }
   assert_true(kit_host_has_text(host, "Recent"))
   assert_true(kit_host_has_text(host, "Holt Shell"))
   assert_true(kit_host_has_text(host, "boot: ready"))

@@ -41,6 +41,8 @@ pub struct HostNode[Node] {
   priv mut last_scroll_safe_insets : @UiHostCore.Insets?
   priv mut last_scroll_scale : Double
   mut last_popover_size : (Double, Double)?
+  /// The least width its anchor gave it (`grow_to_anchor`).
+  priv mut last_popover_anchor_w : Double
   mut pan_recognizer : @UiHostCore.PanRecognizer?
   mut class_name : String
   mut chrome_override : @FabricStyle.ChromeMode?
@@ -633,6 +635,7 @@ fn[Node] UiHostSession::new_internal(
     last_scroll_safe_insets: None,
     last_scroll_scale: 0.0,
     last_popover_size: None,
+    last_popover_anchor_w: 0.0,
     pan_recognizer: None,
     class_name: "",
     chrome_override: None,
@@ -2557,6 +2560,7 @@ pub fn[Node] UiHostSession::create_host_node(
     last_scroll_safe_insets: None,
     last_scroll_scale: 0.0,
     last_popover_size: None,
+    last_popover_anchor_w: 0.0,
     pan_recognizer: None,
     class_name: "",
     chrome_override: None,
