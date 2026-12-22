@@ -792,6 +792,25 @@ fn[Node] render_typed_instance(
         ),
       )
     }
+    "Menu" =>
+      Some(
+        @UiKitAuthoring.menu(
+          open=@Ui.Bind::signal(inst_bool_sig(inst, "open")),
+          highlighted=prop_str(props, "highlighted"),
+          items=prop_items(props, "items"),
+          on_select=fn(item_id) { reg.emit(id, "select", [Str(item_id)]) },
+          testid=eff_id,
+        ),
+      )
+    "ContextMenu" =>
+      Some(
+        @UiKitAuthoring.context_menu(
+          content=h.el("ui:vstack").to_node(),
+          items=prop_items(props, "items"),
+          on_select=fn(item_id, _) { reg.emit(id, "select", [Str(item_id)]) },
+          testid=eff_id,
+        ),
+      )
     "MenuBar" => {
       let sig = inst_str_sig(inst, "active_menu")
       Some(
@@ -1447,6 +1466,36 @@ fn[Node] typed_command(
       }
       Some(Ok(want.to_string()))
     }
+    "Menu" if canon == "close" => {
+      props.set("open", Bool(false))
+      ignore(inst_bool_sig(inst, "open").set(false))
+      refresh_instance(reg, inst)
+      Some(Ok("false"))
+    }
+    "Menu" | "ContextMenu" as tag =>
+      match canon {
+        "select" => {
+          reg.emit(id, "select", [Str(arg)])
+          Some(Ok(arg))
+        }
+        // Where it is open is its own business: ask it as an agent would.
+        "open" | "close" => {
+          guard reg.kit_env() is Some(env) else { return None }
+          let open = env.agents.query(component=tag)
+          let name = prop_str(props, "testid", default="kit-\{id}")
+          let mine = open.filter(fn(snap) { snap.id.contains(name) })
+          let mine = if mine.is_empty() { open } else { mine }
+          match mine {
+            [one] =>
+              match env.agents.act(one.id, canon) {
+                Ok(done) => Some(Ok(done.stringify()))
+                other => Some(Err(UnsupportedAction(repr(other))))
+              }
+            _ => Some(Err(NotFound("\{tag} \{name} is not mounted")))
+          }
+        }
+        _ => Some(Err(UnsupportedAction("unsupported \{tag} action: \{canon}")))
+      }
     "MenuBar" => {
       let sig = inst_str_sig(inst, "active_menu")
       match canon {
