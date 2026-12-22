@@ -102,6 +102,7 @@ test "a copy handler decides what goes to the clipboard" {
     view=fn(_, _) {
       @Ui.ViewBuilder::make("ui:vstack")
       .prop_str("testid", "list")
+      .prop_bool("type_select", true)
       .on_ex("copy", fn(ev) {
         if !text.val.is_empty() {
           ev.set_clipboard_text(text.val)
@@ -113,6 +114,11 @@ test "a copy handler decides what goes to the clipboard" {
   )
   let (host, root) = @UiNativeTesting.mount_root(comp, ())
   let list = host.node_by_testid("list").unwrap()
+  // A list that wants typed letters has to say so.
+  assert_eq(
+    host.prop_of(list, "custom:type_select"),
+    Some(CustomProp("type_select", Bool(true))),
+  )
   text.val = "a\tb"
   host.copy(list)
   assert_eq(host.clipboard_text(), "a\tb")
