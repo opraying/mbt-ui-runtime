@@ -1508,7 +1508,22 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
     match ev {
       Press => {
         let double = session.event_clicks() == 2
-        dispatch_any(["click", "press"], with_modifiers(""))
+        // Not listened for here (a cell with only `dblclick`, a button that does
+        // nothing itself): the nearest one around that does, as on the web.
+        let mut at = live
+        while true {
+          let clicked = lt.dispatch_event(at, "click", with_modifiers(""))
+          let pressed = lt.dispatch_event(at, "press", with_modifiers(""))
+          if clicked || pressed || at.kind == Popover {
+            break
+          }
+          guard at.parent is Some(up) &&
+            !up.disposed &&
+            !(up.props.get("disabled") is Some(Disabled(true))) else {
+            break
+          }
+          at = up
+        }
         if double && !live.disposed {
           dispatch_any(["dblclick"], with_modifiers(""))
         }

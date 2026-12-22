@@ -184,7 +184,9 @@ fn[Node] UiHostSession::repeat_pan(
   if self.pan_scroll is Some(pan) &&
     pan.view.id == view.id &&
     !pan.owner.disposed {
-    self.dispatch_node_event(pan.owner, Pan(Move, pan.in_content()))
+    let g = pan.in_content()
+    self.note_pan_hold(pan.owner, Move, g)
+    self.dispatch_node_event(pan.owner, Pan(Move, g))
   }
 }
 

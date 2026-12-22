@@ -362,6 +362,7 @@ pub struct UiHostSession[Node] {
   priv hover_delay : HoverDelay
   /// The drag that may scroll the view around it.
   priv mut pan_scroll : PanScroll[Node]?
+  priv mut pan_hold : PanHold[Node]?
   /// Node that asked for the keyboard (`autofocus`) in the current batch.
   priv mut pending_autofocus : HostNode[Node]?
   /// Panels with a dialog role that appeared in the current batch.
@@ -729,6 +730,7 @@ fn[Node] UiHostSession::new_internal(
     now_us,
     hover_delay: HoverDelay::new(),
     pan_scroll: None,
+    pan_hold: None,
     pending_autofocus: None,
     pending_dialogs: [],
     dialog_focus: [],
@@ -1221,7 +1223,8 @@ pub fn[Node] UiHostSession::has_active_animations(
   }
   if self.anim_registry.has_active() ||
     self.hover_delay.pending is Some(_) ||
-    self.pan_scroll_runs() {
+    self.pan_scroll_runs() ||
+    self.pan_hold_waits() {
     return true
   }
   if self.host.motion is Some(_) {
@@ -1250,6 +1253,7 @@ pub fn[Node] UiHostSession::advance_frame_ms(
   }
   self.hover_delay.poll()
   self.step_pan_scroll(dt_ms)
+  self.step_pan_hold()
   self.in_advance_frame.val = true
   self.adv_reconcile_us.val = 0L
   self.adv_style_us.val = 0L
@@ -1313,7 +1317,10 @@ pub fn[Node] UiHostSession::advance_frame_ms(
     nodes_patched=self.adv_patched.val,
     nodes_created=self.adv_created.val,
   )
-  still_running || self.hover_delay.pending is Some(_) || self.pan_scroll_runs()
+  still_running ||
+  self.hover_delay.pending is Some(_) ||
+  self.pan_scroll_runs() ||
+  self.pan_hold_waits()
 }
 
 ///|
@@ -1778,6 +1785,9 @@ fn[Node] UiHostSession::ensure_node_listener(
             match owner.pan_recognizer {
               Some(rec) if rec.config().cancelable => {
                 self.active_pan_owner.val = None
+                if self.pan_hold is Some(hold) && hold.owner.id == owner.id {
+                  self.pan_hold = None
+                }
                 match rec.cancel() {
                   Some((_, g)) =>
                     emit_to(owner, Pan(Cancel, self.note_pan(owner, Cancel, g)))
@@ -1810,6 +1820,7 @@ fn[Node] UiHostSession::ensure_node_listener(
         g : @UiHostCore.PanGesture,
       ) -> Unit {
         let g = self.note_pan(live, phase, g)
+        self.note_pan_hold(live, phase, g)
         match phase {
           Start => {
             cancel_active_press()
