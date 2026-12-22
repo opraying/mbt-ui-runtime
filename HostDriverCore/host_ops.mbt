@@ -168,6 +168,8 @@ pub struct HostOps[Node] {
   /// Modifier keys held during the event being delivered: `click` and
   /// `keydown` carry them to the app.
   event_modifiers : () -> @UiHostCore.InputModifiers
+  /// Which click in a row the press being delivered is; 2 for a double click.
+  event_clicks : () -> Int32
 }
 
 ///|
@@ -207,6 +209,7 @@ pub fn[Node] HostOps::make(
   prepare_for_recycle? : (@UiHostCore.NativeKind, Node) -> Unit,
   on_reuse_recycled? : (@UiHostCore.NativeKind, Node) -> Unit,
   event_modifiers? : () -> @UiHostCore.InputModifiers,
+  event_clicks? : () -> Int32,
 ) -> HostOps[Node] {
   {
     root_node,
@@ -253,6 +256,7 @@ pub fn[Node] HostOps::make(
     event_modifiers: event_modifiers.unwrap_or(fn() {
       @UiHostCore.InputModifiers::none()
     }),
+    event_clicks: event_clicks.unwrap_or(fn() { 1 }),
   }
 }
 

@@ -1506,7 +1506,13 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
     }
 
     match ev {
-      Press => dispatch_any(["click", "press"], with_modifiers(""))
+      Press => {
+        let double = session.event_clicks() == 2
+        dispatch_any(["click", "press"], with_modifiers(""))
+        if double && !live.disposed {
+          dispatch_any(["dblclick"], with_modifiers(""))
+        }
+      }
       PressIn => dispatch_any(["press_in"], @Ui.DomEventPayload::make())
       PressOut => dispatch_any(["press_out"], @Ui.DomEventPayload::make())
       Hover(entered) =>
@@ -1611,6 +1617,24 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
       PointerCancel =>
         dispatch_any(["pointercancel"], @Ui.DomEventPayload::make())
       Custom(name, args) => {
+        // The DOM event for the scroll wheel, from the input stream.
+        if name == @UiHostCore.INPUT_EVENT_NAME &&
+          args is [Str(raw), ..] &&
+          @UiHostCore.InputEvent::decode(raw) is Some(Wheel(w)) {
+          dispatch_any(
+            ["wheel"],
+            @Ui.DomEventPayload::make(
+              client_x=w.x,
+              client_y=w.y,
+              delta_x=-w.dx,
+              delta_y=-w.dy,
+              shift_key=w.mods.shift,
+              meta_key=w.mods.meta,
+              ctrl_key=w.mods.control,
+              alt_key=w.mods.alt,
+            ),
+          )
+        }
         let fmt_val = fn(v : @UiHostCore.HostPropValue) -> String {
           match v {
             Str(s) => s
@@ -1765,7 +1789,7 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
       let mut handles_context_menu = false
       for ev in events {
         match ev.0 {
-          "click" | "press" => handles_press = true
+          "click" | "press" | "dblclick" => handles_press = true
           "keydown" | "keyup" => handles_key = true
           "contextmenu" => handles_context_menu = true
           _ => ()
@@ -1778,11 +1802,22 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
         context_menu=handles_context_menu,
       )
       let mut has_layout = false
+      let mut has_wheel = false
       for ev in events {
-        if ev.0 == "layout" {
-          has_layout = true
-          break
+        match ev.0 {
+          "layout" => has_layout = true
+          "wheel" => has_wheel = true
+          _ => ()
         }
+      }
+      let had_wheel = live.props.get("custom:wheel_enabled")
+        is Some(CustomProp(_, Bool(true)))
+      if has_wheel != had_wheel {
+        session.set_prop_on_node(
+          live,
+          "custom:wheel_enabled",
+          CustomProp("wheel_enabled", Bool(has_wheel)),
+        )
       }
       if has_layout {
         session.set_layout_listener(

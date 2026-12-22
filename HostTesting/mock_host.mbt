@@ -53,6 +53,7 @@ pub struct MockNativeHost {
   priv mut scale : Double
   priv titlebar_safe_left : Double
   priv mut modifiers : @UiHostCore.InputModifiers
+  priv mut clicks : Int32
 }
 
 ///|
@@ -119,7 +120,20 @@ pub fn MockNativeHost::new(
     scale,
     titlebar_safe_left,
     modifiers: @UiHostCore.InputModifiers::none(),
+    clicks: 1,
   }
+}
+
+///|
+/// Simulate a double click on `node_id`.
+pub fn MockNativeHost::double_click(
+  self : MockNativeHost,
+  node_id : Int32,
+) -> Unit {
+  self.click(node_id)
+  self.clicks = 2
+  self.click(node_id)
+  self.clicks = 1
 }
 
 ///|
@@ -381,6 +395,7 @@ pub fn MockNativeHost::host_ops_with(
 ) -> @HostDriverCore.HostOps[Int32] {
   @HostDriverCore.HostOps::make(
     event_modifiers=fn() { self.modifiers },
+    event_clicks=fn() { self.clicks },
     root_node=fn() { self.root_node_id },
     create_node=fn(kind) {
       let id = self.next_id

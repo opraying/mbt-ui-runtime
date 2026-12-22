@@ -3990,6 +3990,12 @@ pub fn[Node] UiHostSession::remove_prop(
 }
 
 ///|
+/// Which click in a row the press being delivered is.
+pub fn[Node] UiHostSession::event_clicks(self : UiHostSession[Node]) -> Int32 {
+  (self.host.event_clicks)()
+}
+
+///|
 /// Modifier keys held during the event being delivered.
 pub fn[Node] UiHostSession::event_modifiers(
   self : UiHostSession[Node],

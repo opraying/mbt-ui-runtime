@@ -205,6 +205,7 @@ pub fn MockNativeHost::custom_view_names(Self) -> Array[String]
 pub fn MockNativeHost::define_view(Self, String, @UiHostCore.HostCustomViewSpec[Int32]) -> Unit
 pub fn MockNativeHost::destroyed_count(Self) -> Int32
 pub fn MockNativeHost::dismiss_popover(Self, Int32) -> Unit
+pub fn MockNativeHost::double_click(Self, Int32) -> Unit
 pub fn MockNativeHost::edit_text(Self, Int32, String) -> Unit
 pub fn MockNativeHost::focus(Self, Int32, Bool) -> Unit
 pub fn MockNativeHost::focused_node(Self) -> Int32?

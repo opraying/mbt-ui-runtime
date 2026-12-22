@@ -167,6 +167,7 @@ pub fn[Node] UiHostSession::drain_recycle_pool(Self[Node]) -> Unit
 pub fn[Node] UiHostSession::emit_node_event(Self[Node], Int32, @UiHostCore.HostEvent) -> Unit
 pub fn[Node] UiHostSession::emit_window_event(Self[Node], @UiHostCore.WindowKey, Int32, @UiHostCore.HostEvent) -> Bool
 pub fn[Node] UiHostSession::end_batch(Self[Node]) -> Unit
+pub fn[Node] UiHostSession::event_clicks(Self[Node]) -> Int32
 pub fn[Node] UiHostSession::event_modifiers(Self[Node]) -> @UiHostCore.InputModifiers
 pub fn[Node] UiHostSession::find_node_by_testid(Self[Node], String) -> Int32?
 pub fn[Node] UiHostSession::flush(Self[Node]) -> Unit
