@@ -1439,6 +1439,9 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
       for name in names {
         ignore(lt.dispatch_event(live, name, payload))
       }
+      if payload.copied_text() is Some(text) {
+        ignore(session.run_host_effect("copy_clipboard", text))
+      }
     }
     fn run_controlled_event(on_event : () -> Unit) -> Unit {
       on_event()
@@ -1512,7 +1515,11 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
         // nothing itself): the nearest one around that does, as on the web.
         let mut at = live
         while true {
-          let clicked = lt.dispatch_event(at, "click", with_modifiers(""))
+          let payload = with_modifiers("")
+          let clicked = lt.dispatch_event(at, "click", payload)
+          if payload.copied_text() is Some(text) {
+            ignore(session.run_host_effect("copy_clipboard", text))
+          }
           let pressed = lt.dispatch_event(at, "press", with_modifiers(""))
           if clicked || pressed || at.kind == Popover {
             break
@@ -1631,13 +1638,7 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
         )
       PointerCancel =>
         dispatch_any(["pointercancel"], @Ui.DomEventPayload::make())
-      Custom("copy", []) => {
-        let payload = @Ui.DomEventPayload::make()
-        dispatch_any(["copy"], payload)
-        if payload.copied_text() is Some(text) {
-          ignore(session.run_host_effect("copy_clipboard", text))
-        }
-      }
+      Custom("copy", []) => dispatch_any(["copy"], @Ui.DomEventPayload::make())
       Custom(name, args) => {
         // The DOM event for the scroll wheel, from the input stream.
         if name == @UiHostCore.INPUT_EVENT_NAME &&
