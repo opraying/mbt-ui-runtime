@@ -65,6 +65,79 @@ fn node_presence_enter_spec(
 }
 
 ///|
+/// Enter effect from the node's own `starting:` classes (`starting:opacity-0`,
+/// `starting:scale-95`, `starting:translate-y-1`). On the web those compile to
+/// `@starting-style`; here they become the matching presence effect, so one
+/// class string animates everywhere.
+fn starting_class_effect(cls : String) -> @UiHostCore.PresenceEffect? {
+  if !cls.contains("starting:") {
+    return None
+  }
+  let mut fade = false
+  let mut scale : Double? = None
+  let mut dx = 0.0
+  let mut dy = 0.0
+  let num = fn(raw : StringView) -> Double? {
+    let s = raw.to_owned()
+    if s.has_prefix("[") && s.has_suffix("]") {
+      let body = s[1:s.length() - 1].to_owned()
+      @UiHostCore.parse_double_wire(body.replace(old="px", new=""))
+    } else {
+      @UiHostCore.parse_double_wire(s)
+    }
+  }
+  for token in cls.split(" ") {
+    guard token.strip_prefix("starting:") is Some(rest) else { continue }
+    let (sign, u) = match rest.strip_prefix("-") {
+      Some(r) => (-1.0, r)
+      None => (1.0, rest)
+    }
+    if u == "opacity-0" {
+      fade = true
+    } else if u.strip_prefix("scale-") is Some(v) && num(v) is Some(n) {
+      scale = Some(if v.has_prefix("[") { n } else { n / 100.0 })
+    } else if u.strip_prefix("translate-y-") is Some(v) && num(v) is Some(n) {
+      dy = sign * (if v.has_prefix("[") { n } else { n * 4.0 })
+    } else if u.strip_prefix("translate-x-") is Some(v) && num(v) is Some(n) {
+      dx = sign * (if v.has_prefix("[") { n } else { n * 4.0 })
+    }
+  }
+  match scale {
+    Some(s) => Some(Grow(scale=s))
+    None =>
+      if dx != 0.0 || dy != 0.0 {
+        Some(Slide(dx~, dy~))
+      } else if fade {
+        Some(Fade)
+      } else {
+        None
+      }
+  }
+}
+
+///|
+/// How `live` enters: an explicit presence prop, else its `starting:` classes
+/// timed by its own `transition-*` / `duration-*`.
+fn[Node] node_enter_spec(
+  live : HostNode[Node],
+) -> (@UiHostCore.PresenceEffect, @UiHostCore.AnimTransition?)? {
+  match node_presence_enter_spec(live.props) {
+    Some(spec) => Some(spec)
+    None =>
+      match starting_class_effect(live.class_name) {
+        Some(fx) => {
+          let tr = match live.committed_visuals {
+            Some(vis) => tailwind_visuals_transition(vis)
+            None => None
+          }
+          Some((fx, tr))
+        }
+        None => None
+      }
+  }
+}
+
+///|
 fn node_presence_exit_spec(
   props : Map[String, @UiHostCore.HostProp],
 ) -> (@UiHostCore.PresenceEffect, @UiHostCore.AnimTransition?)? {
@@ -83,6 +156,66 @@ fn node_presence_exit_spec(
       }
     _ => None
   }
+}
+
+///|
+/// How `live` leaves: an explicit presence prop, else its `starting:` classes
+/// played backwards, a little faster than they came in.
+fn[Node] node_exit_spec(
+  live : HostNode[Node],
+) -> (@UiHostCore.PresenceEffect, @UiHostCore.AnimTransition?)? {
+  if node_presence_exit_spec(live.props) is Some(spec) {
+    return Some(spec)
+  }
+  guard starting_class_effect(live.class_name) is Some(fx) else { return None }
+  let tr = match live.committed_visuals {
+    Some(vis) => tailwind_visuals_transition(vis)
+    None => None
+  }
+  let quick = match tr {
+    Some(Timing(duration_ms~, easing~, ..)) =>
+      @UiHostCore.anim_timing(duration_ms=duration_ms * EXIT_PACE, easing~)
+    Some(other) => other
+    None => @UiHostCore.anim_timing(duration_ms=105.0, easing=EaseOut)
+  }
+  Some((fx, Some(quick)))
+}
+
+///|
+/// Leaving takes this share of the enter duration.
+const EXIT_PACE : Double = 0.7
+
+///|
+/// Everything that animates when `live` is removed. Normally just `live`. An
+/// overlay is removed by its shell (`ui:popover`, a `fixed` backdrop), while the
+/// look, and so the motion, sits on the panel inside: collect those too.
+fn[Node] exit_targets(
+  live : HostNode[Node],
+) -> Array[
+  (HostNode[Node], @UiHostCore.PresenceEffect, @UiHostCore.AnimTransition?),
+] {
+  let out = []
+  if node_exit_spec(live) is Some((fx, tr)) {
+    out.push((live, fx, tr))
+  }
+  if live.kind == Popover || live.fixed_root || live.top_layer_hoisted {
+    fn visit(n : HostNode[Node]) -> Unit {
+      for c in n.children {
+        // An overlay inside an overlay closes with its own shell.
+        if c.kind == Popover || c.fixed_root || c.portal_boundary {
+          continue
+        }
+        if node_exit_spec(c) is Some((fx, tr)) {
+          out.push((c, fx, tr))
+        } else {
+          visit(c)
+        }
+      }
+    }
+
+    visit(live)
+  }
+  out
 }
 
 ///|

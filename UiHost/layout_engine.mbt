@@ -1858,7 +1858,7 @@ fn[Node] apply_rounded_frames_direct(
               }
               apply_node_frame(host, live, bx, by, bw, bh)
               if is_first_frame && matched_tr is None && !engine.reduce_motion {
-                match (host.motion, node_presence_enter_spec(live.props)) {
+                match (host.motion, node_enter_spec(live)) {
                   (Some(m), Some((fx, ptr_opt))) => {
                     let enter_tr = ptr_opt.unwrap_or(
                       (if has_any_tx_source {
@@ -2378,9 +2378,21 @@ fn[Node] layout_popover_subpass(
       let viewport_rect = @Taffy.Rect::new(x=0.0, y=0.0, w=vw, h=vh)
       let cfg : @TaffyVirtual.OverlayConfig = {
         ..@TaffyVirtual.OverlayConfig::default(),
-        placement: OverlayBottom,
-        align: OverlayAlignStart,
-        offset: 4.0,
+        placement: match live.props.get("custom:placement") {
+          Some(CustomProp(_, Str("top"))) => OverlayTop
+          Some(CustomProp(_, Str("left"))) => OverlayLeft
+          Some(CustomProp(_, Str("right"))) => OverlayRight
+          _ => OverlayBottom
+        },
+        align: match live.props.get("align") {
+          Some(Align(Center)) => OverlayAlignCenter
+          Some(Align(End)) => OverlayAlignEnd
+          _ => OverlayAlignStart
+        },
+        offset: match live.props.get("custom:offset") {
+          Some(CustomProp(_, Num(n))) => n
+          _ => 4.0
+        },
         margin: 8.0,
       }
       let placed = @TaffyVirtual.overlay_place_fitted(
@@ -2667,7 +2679,7 @@ fn[Node] layout_fixed_subpass(
     }
     apply_node_frame(host, live, bx, by, fw, fh)
     if is_first_frame && !engine.reduce_motion {
-      match (host.motion, node_presence_enter_spec(live.props)) {
+      match (host.motion, node_enter_spec(live)) {
         (Some(m), Some((fx_, ptr_opt))) => {
           let enter_tr = ptr_opt.unwrap_or(
             resolve_node_frame_transition(engine, live, layout_anim).unwrap_or(

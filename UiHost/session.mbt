@@ -344,6 +344,9 @@ pub struct UiHostSession[Node] {
   priv next_live_id : Ref[Int32]
   priv frame_profiler : @Fabric.FrameProfiler
   priv now_us : () -> Int64
+  priv hover_delay : HoverDelay
+  /// Node that asked for the keyboard (`autofocus`) in the current batch.
+  priv mut pending_autofocus : HostNode[Node]?
   priv mark_needs_layout : (() -> Unit)?
   priv active_pan_owner : Ref[HostNode[Node]?]
   priv active_pressed : Ref[HostNode[Node]?]
@@ -688,6 +691,8 @@ fn[Node] UiHostSession::new_internal(
     next_live_id: Ref(1),
     frame_profiler,
     now_us,
+    hover_delay: HoverDelay::new(),
+    pending_autofocus: None,
     mark_needs_layout,
     active_pan_owner: Ref(None),
     active_pressed: Ref(None),
@@ -1171,7 +1176,7 @@ pub fn[Node] UiHostSession::has_active_animations(
   if self.disposed.val {
     return false
   }
-  if self.anim_registry.has_active() {
+  if self.anim_registry.has_active() || self.hover_delay.pending is Some(_) {
     return true
   }
   if self.host.motion is Some(_) {
@@ -1198,6 +1203,7 @@ pub fn[Node] UiHostSession::advance_frame_ms(
   if self.disposed.val || self.display_mode_val != Visible {
     return false
   }
+  self.hover_delay.poll()
   self.in_advance_frame.val = true
   self.adv_reconcile_us.val = 0L
   self.adv_style_us.val = 0L
@@ -1261,7 +1267,7 @@ pub fn[Node] UiHostSession::advance_frame_ms(
     nodes_patched=self.adv_patched.val,
     nodes_created=self.adv_created.val,
   )
-  still_running
+  still_running || self.hover_delay.pending is Some(_)
 }
 
 ///|
@@ -1854,7 +1860,7 @@ fn[Node] UiHostSession::ensure_node_listener(
               mark_node_style_dirty(live)
               self.restyle_node_and_commit(live)
             }
-            emit_to(live, Hover(entered))
+            self.deliver_hover(live, entered, fn(n, e) { emit_to(n, e) })
           }
         Focus(is_focused) => {
           let focus_mask = @Tailwind.TW_STATE_FOCUSED |
@@ -2276,6 +2282,12 @@ fn[Node] UiHostSession::finish_outer_batch(
   if self.anim_registry_pushed {
     self.anim_registry_pushed = false
     @UiHostCore.remove_active_anim_registry(self.anim_registry)
+  }
+  if do_commit && self.pending_autofocus is Some(live) {
+    self.pending_autofocus = None
+    if !live.disposed && live.parent is Some(_) {
+      ignore(self.run_host_effect_on_live("native_focus", Some(live), ""))
+    }
   }
 }
 
@@ -2811,8 +2823,13 @@ pub fn[Node] UiHostSession::will_retire_host_node(
   guard self.host.motion is Some(m) && !self.reduce_motion_val else {
     return false
   }
-  guard node_presence_exit_spec(live.props) is Some((fx, ptr_opt)) else {
+  let targets = exit_targets(live)
+  if targets.is_empty() {
     return false
+  }
+  if live.kind == Popover {
+    // Give the keyboard and pointer back now; only the picture stays.
+    (self.host.set_prop)(live.node, CustomProp("closing", Bool(true)))
   }
   let parent_id_opt : Int32? = match live.parent {
     Some(p) => Some(p.id)
@@ -2826,11 +2843,9 @@ pub fn[Node] UiHostSession::will_retire_host_node(
     None => ()
   }
   let (vtr, _) = node_view_motion_transition(live.props)
-  let exit_tr = ptr_opt.unwrap_or(
-    vtr.unwrap_or(
-      self.pending_tx_anim.val.unwrap_or(
-        @UiHostCore.anim_timing(duration_ms=200.0, easing=EaseOut),
-      ),
+  let default_tr = vtr.unwrap_or(
+    self.pending_tx_anim.val.unwrap_or(
+      @UiHostCore.anim_timing(duration_ms=200.0, easing=EaseOut),
     ),
   )
   match live.parent {
@@ -3025,8 +3040,23 @@ pub fn[Node] UiHostSession::will_retire_host_node(
       }
     None => ()
   }
-  if !(m.retire_node)(root_node, fx, exit_tr, finalize) {
-    finalize()
+  // Destroyed once the last part has left.
+  let running = Ref(targets.length())
+  for target in targets {
+    let (n, fx, tr) = target
+    let done = Ref(false)
+    let on_done = fn() {
+      if !done.val {
+        done.val = true
+        running.val -= 1
+        if running.val == 0 {
+          finalize()
+        }
+      }
+    }
+    if !(m.retire_node)(n.node, fx, tr.unwrap_or(default_tr), on_done) {
+      on_done()
+    }
   }
   true
 }
@@ -3320,6 +3350,9 @@ pub fn[Node] UiHostSession::set_prop_on_node(
   }
   if key == "custom:__motion_transition" || key == "custom:__motion_layout" {
     live.has_layout_transition_prop = true
+  }
+  if key == "custom:autofocus" && prop is CustomProp(_, Bool(true)) {
+    self.pending_autofocus = Some(live)
   }
   // B-P1-16: direct-prop bypass for animated visual channels. Write straight to
   // the host view and record an override so `run_style_pass` never clobbers it,
