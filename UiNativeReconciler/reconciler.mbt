@@ -1337,8 +1337,9 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
   ] = Ref(None)
   let prev_spec_memo : Ref[SpecMemo[Node]?] = Ref(None)
   let flush_ref : Ref[() -> Unit] = Ref(fn() { () })
+  // An event may have changed only bound props: they need the flush as well.
   fn flush_if_dirty() -> Unit {
-    if dirty.val && !disposed.val {
+    if (dirty.val || patches_dirty.val) && !disposed.val {
       (flush_ref.val)()
     }
   }
@@ -1945,11 +1946,7 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
           return
         }
         patches_dirty.val = true
-        if in_send_depth.val > 0 {
-          needs_reflush.val = true
-          return
-        }
-        if flushing.val {
+        if in_send_depth.val > 0 || flushing.val {
           return
         }
         match effective_schedule_flush {
@@ -1980,7 +1977,9 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
       if in_send_depth.val > 0 {
         in_send_depth.val -= 1
       }
-      if in_send_depth.val == 0 && dirty.val && !disposed.val {
+      if in_send_depth.val == 0 &&
+        (dirty.val || patches_dirty.val) &&
+        !disposed.val {
         match effective_schedule_flush {
           Some(sched) =>
             if !scheduled.val {

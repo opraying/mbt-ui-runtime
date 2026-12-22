@@ -291,6 +291,40 @@ test "auto_flush=false coalesces signal writes and keep_alive preserves physical
 }
 
 ///|
+test "auto_flush=false: an event that changes only a bound prop is flushed" {
+  let graph = @Reactive.Graph::new()
+  let sig_cls = graph.signal("bg-blue-500")
+  let host = @UiNativeTesting.MockNativeHost::new()
+  let comp : @Ui.UiComp[Unit, Unit, Unit, @Ui.NoEnv] = @Ui.UiComp::make(
+    "BoundOnly",
+    init=fn(ctx) { ctx.set(()) },
+    update=fn(ctx, _) { ctx.set(()) },
+    view=fn(_ctx, _) {
+      @Ui.ViewBuilder::make("ui:row_button")
+      .prop_str("testid", "b")
+      .dyn_attr("ui_prop:class", fn() { sig_cls.get() })
+      .on_ex("click", fn(_) {
+        ignore(sig_cls.set("bg-green-500"))
+        None
+      })
+      .to_node()
+    },
+  )
+  let root = @UiNativeReconciler.mount_root(
+    host.host_ops_with(schedule_flush=fn(_) { () }),
+    comp,
+    (),
+    graph~,
+    auto_flush=false,
+  )
+  let id = host.node_by_testid("b").unwrap()
+  host.click(id)
+  let bg = host.visuals_of(id).unwrap().view.background
+  assert_true(bg.g() > bg.b())
+  root.dispose()
+}
+
+///|
 test "FabricStyle focus, focus-visible, and focus-within restyle dynamically and reset cleanly" {
   let comp : @Ui.UiComp[Unit, Unit, Unit, @Ui.NoEnv] = @Ui.UiComp::make(
     "FabricFocusStates",
