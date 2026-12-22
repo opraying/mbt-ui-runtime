@@ -946,7 +946,11 @@ fn[Node] render_typed_instance(
                   "active",
                   default=prop_str(props, "value"),
                 )
-                if single.is_empty() { [] } else { [single] }
+                if single.is_empty() {
+                  []
+                } else {
+                  [single]
+                }
               } else {
                 ids
               }
@@ -1064,11 +1068,13 @@ fn[Node] render_typed_instance(
           selected=@Ui.Bind::of(
             {
               let s = prop_str(props, "selected_id")
-              if s.is_empty() { None } else { Some(s) }
+              if s.is_empty() {
+                None
+              } else {
+                Some(s)
+              }
             },
-            fn(next) {
-              props.set("selected_id", Str(next.unwrap_or("")))
-            },
+            fn(next) { props.set("selected_id", Str(next.unwrap_or(""))) },
           ),
           on_toggle=fn(row_id) { reg.emit(id, "toggle", [Str(row_id)]) },
           on_select=fn(row_id) {
