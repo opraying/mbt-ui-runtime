@@ -39,6 +39,9 @@ test "set_events reports click / keydown handler families to the host" {
         @Ui.ViewBuilder::make("ui:vstack")
         .on_ex("hover", fn(_) { None })
         .to_node(),
+        @Ui.ViewBuilder::make("ui:vstack")
+        .on_ex("contextmenu", fn(_) { None })
+        .to_node(),
       ])
     },
   )
@@ -46,12 +49,12 @@ test "set_events reports click / keydown handler families to the host" {
   root.flush()
   let seen = masks.values().filter(fn(m) { m != 0U }).collect()
   seen.sort()
-  // click-only, keydown-only, both; a hover-only node reports nothing.
-  assert_eq(seen, [1U, 2U, 3U])
+  // click-only, keydown-only, both, contextmenu; hover-only reports nothing.
+  assert_eq(seen, [1U, 2U, 3U, 4U])
   root.send(false)
   root.flush()
   let after = masks.values().filter(fn(m) { m != 0U }).collect()
   after.sort()
-  assert_eq(after, [2U, 3U])
+  assert_eq(after, [2U, 3U, 4U])
   root.dispose()
 }

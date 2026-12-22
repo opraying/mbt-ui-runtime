@@ -9,6 +9,8 @@ import {
 }
 
 // Values
+pub const HOST_HANDLES_CONTEXT_MENU : UInt32 = 4
+
 pub const HOST_HANDLES_KEY : UInt32 = 2
 
 pub const HOST_HANDLES_PRESS : UInt32 = 1

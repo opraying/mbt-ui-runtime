@@ -82,6 +82,12 @@ pub const HOST_HANDLES_PRESS : UInt32 = 1
 pub const HOST_HANDLES_KEY : UInt32 = 2
 
 ///|
+/// `HostOps::set_handled_events` bit: the node has a `contextmenu` handler. A
+/// host reports the secondary click on the innermost such node as
+/// `Custom("contextmenu", [Num(x), Num(y)])`, in points from its top left corner.
+pub const HOST_HANDLES_CONTEXT_MENU : UInt32 = 4
+
+///|
 /// Backend-agnostic capability table implemented by macOS AppKit, Linux GTK4, JS/Web, or MockNativeHost.
 pub struct HostOps[Node] {
   root_node : () -> Node

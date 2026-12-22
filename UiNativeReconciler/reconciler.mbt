@@ -1751,10 +1751,12 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
       sync_node_listener(live, has_ev)
       let mut handles_press = false
       let mut handles_key = false
+      let mut handles_context_menu = false
       for ev in events {
         match ev.0 {
           "click" | "press" => handles_press = true
           "keydown" | "keyup" => handles_key = true
+          "contextmenu" => handles_context_menu = true
           _ => ()
         }
       }
@@ -1762,6 +1764,7 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
         live,
         press=handles_press,
         key=handles_key,
+        context_menu=handles_context_menu,
       )
       let mut has_layout = false
       for ev in events {
