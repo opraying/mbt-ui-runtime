@@ -347,6 +347,8 @@ pub struct UiHostSession[Node] {
   priv hover_delay : HoverDelay
   /// Node that asked for the keyboard (`autofocus`) in the current batch.
   priv mut pending_autofocus : HostNode[Node]?
+  /// Node whose `reveal` turned on in the current batch.
+  priv mut pending_reveal : HostNode[Node]?
   priv mark_needs_layout : (() -> Unit)?
   priv active_pan_owner : Ref[HostNode[Node]?]
   priv active_pressed : Ref[HostNode[Node]?]
@@ -693,6 +695,7 @@ fn[Node] UiHostSession::new_internal(
     now_us,
     hover_delay: HoverDelay::new(),
     pending_autofocus: None,
+    pending_reveal: None,
     mark_needs_layout,
     active_pan_owner: Ref(None),
     active_pressed: Ref(None),
@@ -2289,6 +2292,14 @@ fn[Node] UiHostSession::finish_outer_batch(
       ignore(self.run_host_effect_on_live("native_focus", Some(live), ""))
     }
   }
+  if do_commit && self.pending_reveal is Some(live) {
+    self.pending_reveal = None
+    if !live.disposed && live.parent is Some(_) {
+      ignore(
+        self.run_host_effect_on_live("scroll_into_view", Some(live), "nearest"),
+      )
+    }
+  }
 }
 
 ///|
@@ -3350,6 +3361,9 @@ pub fn[Node] UiHostSession::set_prop_on_node(
   }
   if key == "custom:__motion_transition" || key == "custom:__motion_layout" {
     live.has_layout_transition_prop = true
+  }
+  if key == "custom:reveal" && prop is CustomProp(_, Bool(true)) {
+    self.pending_reveal = Some(live)
   }
   if key == "custom:autofocus" && prop is CustomProp(_, Bool(true)) {
     self.pending_autofocus = Some(live)
