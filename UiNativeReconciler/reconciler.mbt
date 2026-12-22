@@ -1521,6 +1521,23 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
       KeyDown(k) => {
         let payload = @Ui.DomEventPayload::make(key=k)
         dispatch_any(["keydown"], payload)
+        // Return in a text input nobody took goes on to what is around it, up
+        // to its dialog: that is where the default action lives.
+        if k == "Enter" && live.kind is (TextField | SearchField) {
+          let mut cur = live.parent
+          while cur is Some(p) {
+            if payload.is_propagation_stopped() ||
+              payload.is_default_prevented() {
+              break
+            }
+            ignore(lt.dispatch_event(p, "keydown", payload))
+            if p.props.get("custom:role")
+              is Some(CustomProp(_, Str("dialog" | "alertdialog"))) {
+              break
+            }
+            cur = p.parent
+          }
+        }
         if k == "Enter" &&
           !payload.is_default_prevented() &&
           (live.kind == TextField || live.kind == SearchField) {

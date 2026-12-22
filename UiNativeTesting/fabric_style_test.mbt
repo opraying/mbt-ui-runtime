@@ -325,6 +325,53 @@ test "auto_flush=false: an event that changes only a bound prop is flushed" {
 }
 
 ///|
+test "Return in a text input reaches its dialog, unless something took it" {
+  let log : Array[String] = []
+  let field = fn(id : String, takes : Bool) {
+    @Ui.ViewBuilder::make("ui:text_field")
+    .prop_str("testid", id)
+    .on_ex("keydown", fn(ev) {
+      if takes {
+        ev.stop_propagation()
+      }
+      None
+    })
+    .to_node()
+  }
+  let around = fn(
+    name : String,
+    role : String,
+    kids : Array[@Ui.ViewNode[Unit, @Ui.NoEnv]],
+  ) {
+    @Ui.ViewBuilder::make("ui:vstack")
+    .attr("role", role)
+    .on_ex("keydown", fn(ev) {
+      log.push(name + ":" + ev.key())
+      None
+    })
+    .children(kids)
+  }
+  let comp : @Ui.UiComp[Unit, Unit, Unit, @Ui.NoEnv] = @Ui.UiComp::make(
+    "ReturnBubbles",
+    init=fn(ctx) { ctx.set(()) },
+    update=fn(ctx, _) { ctx.set(()) },
+    view=fn(_ctx, _) {
+      around("page", "group", [
+        around("dialog", "dialog", [field("free", false), field("takes", true)]),
+      ])
+    },
+  )
+  let (host, root) = @UiNativeTesting.mount_root(comp, ())
+  let free = host.node_by_testid("free").unwrap()
+  host.press_key(free, "Enter")
+  assert_eq(log, ["dialog:Enter"])
+  host.press_key(free, "ArrowDown")
+  host.press_key(host.node_by_testid("takes").unwrap(), "Enter")
+  assert_eq(log, ["dialog:Enter"])
+  root.dispose()
+}
+
+///|
 test "FabricStyle focus, focus-visible, and focus-within restyle dynamically and reset cleanly" {
   let comp : @Ui.UiComp[Unit, Unit, Unit, @Ui.NoEnv] = @Ui.UiComp::make(
     "FabricFocusStates",
