@@ -68,6 +68,11 @@ pub struct HostNode[Node] {
   priv mut last_self_oy : Double
   priv mut has_layout_transition_prop : Bool
   priv mut last_ancestor_styled : Bool
+  priv mut group_names : Array[String]
+  priv mut group_uses : UInt32
+  priv mut group_wants : UInt32
+  priv mut group_mask : UInt32
+  priv mut group_changed : Bool
   priv mut z_order_dirty : Bool
   priv mut has_custom_z_order : Bool
   priv mut propagated_z_index : Int32
@@ -633,6 +638,11 @@ fn[Node] UiHostSession::new_internal(
     last_self_oy: 0.0 / 0.0,
     has_layout_transition_prop: false,
     last_ancestor_styled: false,
+    group_names: [],
+    group_uses: 0U,
+    group_wants: 0U,
+    group_mask: 0U,
+    group_changed: false,
     z_order_dirty: false,
     has_custom_z_order: false,
     propagated_z_index: 0,
@@ -2501,6 +2511,11 @@ pub fn[Node] UiHostSession::create_host_node(
     last_self_oy: 0.0 / 0.0,
     has_layout_transition_prop: false,
     last_ancestor_styled: false,
+    group_names: [],
+    group_uses: 0U,
+    group_wants: 0U,
+    group_mask: 0U,
+    group_changed: false,
     z_order_dirty: false,
     has_custom_z_order: false,
     propagated_z_index: 0,
@@ -3387,7 +3402,7 @@ pub fn[Node] UiHostSession::set_prop_on_node(
   }
   match prop {
     ClassName(s) => {
-      live.class_name = s
+      set_node_class(live, s)
       match self.style_driver {
         Some(sd) => {
           (sd.on_class_changed)(live, s)
@@ -3624,7 +3639,7 @@ pub fn[Node] UiHostSession::remove_prop_on_node(
   }
   let cleared_anim = self.clear_animated_override(live, key)
   if key == "class" {
-    live.class_name = ""
+    set_node_class(live, "")
     match self.style_driver {
       Some(sd) => {
         (sd.clear_node_vp_dep)(live)

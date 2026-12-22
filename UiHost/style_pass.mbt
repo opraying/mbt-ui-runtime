@@ -1495,12 +1495,21 @@ fn[Node] resolve_single_styled_node(
   }
   let default_align_center = !use_legacy &&
     (live.kind == RowButton || live.kind == Link)
+  let own_states = node_state_mask(
+    live,
+    style_state.window_active,
+    focus_within,
+  )
+  request_group_states(host, style_state, ensure_listener, live)
+  let group_states = group_states_of(live)
+  ignore(sync_group_state(live, own_states))
   let resolved = node_engine.resolve(
     class_str=live.class_name,
     base_patch?,
     inherited=node_inherited,
-    states=node_state_mask(live, style_state.window_active, focus_within),
+    states=own_states,
     position=pos_mask,
+    group_states?,
     data_attrs?,
     default_chrome=default_chrome_for_kind(live.kind, live.props),
     chrome_override?=live.chrome_override,
@@ -1513,7 +1522,7 @@ fn[Node] resolve_single_styled_node(
     style_state,
     ensure_listener,
     live,
-    resolved.tracked_states,
+    resolved.tracked_states | live.group_wants,
   )
   let prev_visuals = live.committed_visuals
   // Tailwind `hidden` lowers to `LayoutDisplay::DisplayNone` (layout only), while
@@ -2056,6 +2065,7 @@ fn[Node] run_targeted_style_pass(
     None => style_state.engine
   }
   let prev_child_inherited = live.last_child_inherited
+  let prev_group = live.group_mask
   live.node_style_dirty = false
   live.last_style_epoch = style_state.style_epoch
   let (layout_changed, child_inherited) = resolve_single_styled_node(
@@ -2071,7 +2081,9 @@ fn[Node] run_targeted_style_pass(
     live.focused,
   )
   let mut any_layout_changed = layout_changed
-  if !live.children.is_empty() && prev_child_inherited != Some(child_inherited) {
+  let inherited_changed = prev_child_inherited != Some(child_inherited)
+  if !live.children.is_empty() &&
+    (inherited_changed || prev_group != live.group_mask) {
     if resolve_style_subtree(
         host,
         style_state,
@@ -2083,7 +2095,7 @@ fn[Node] run_targeted_style_pass(
         child_inherited,
         true,
         Map([]),
-        true,
+        inherited_changed,
         false,
       ) {
       any_layout_changed = true

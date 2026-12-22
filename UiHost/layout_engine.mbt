@@ -3066,6 +3066,7 @@ fn[Node] readonly_layout_style_for(
       inherited=base_inh,
       states=node_state_mask(live, style_state.window_active, false),
       position=live.last_pos_mask,
+      group_states?=group_states_of(live),
       data_attrs?,
       default_chrome=default_chrome_for_kind(live.kind, live.props),
       chrome_override?=live.chrome_override,
