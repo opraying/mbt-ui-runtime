@@ -352,6 +352,10 @@ pub struct UiHostSession[Node] {
   priv hover_delay : HoverDelay
   /// Node that asked for the keyboard (`autofocus`) in the current batch.
   priv mut pending_autofocus : HostNode[Node]?
+  /// Panels with a dialog role that appeared in the current batch.
+  priv pending_dialogs : Array[HostNode[Node]]
+  /// Open dialogs, outermost first, each with what had the focus before it.
+  priv dialog_focus : Array[(HostNode[Node], HostNode[Node]?)]
   /// Node whose `reveal` turned on in the current batch.
   priv mut pending_reveal : HostNode[Node]?
   priv mark_needs_layout : (() -> Unit)?
@@ -705,6 +709,8 @@ fn[Node] UiHostSession::new_internal(
     now_us,
     hover_delay: HoverDelay::new(),
     pending_autofocus: None,
+    pending_dialogs: [],
+    dialog_focus: [],
     pending_reveal: None,
     mark_needs_layout,
     active_pan_owner: Ref(None),
@@ -2296,6 +2302,9 @@ fn[Node] UiHostSession::finish_outer_batch(
     self.anim_registry_pushed = false
     @UiHostCore.remove_active_anim_registry(self.anim_registry)
   }
+  if do_commit {
+    self.settle_dialog_focus()
+  }
   if do_commit && self.pending_autofocus is Some(live) {
     self.pending_autofocus = None
     if !live.disposed && live.parent is Some(_) {
@@ -3376,6 +3385,10 @@ pub fn[Node] UiHostSession::set_prop_on_node(
   }
   if key == "custom:__motion_transition" || key == "custom:__motion_layout" {
     live.has_layout_transition_prop = true
+  }
+  if key == "custom:role" &&
+    prop is CustomProp(_, Str("dialog" | "alertdialog")) {
+    self.pending_dialogs.push(live)
   }
   if key == "custom:reveal" && prop is CustomProp(_, Bool(true)) {
     self.pending_reveal = Some(live)
