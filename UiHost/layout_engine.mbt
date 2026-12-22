@@ -204,10 +204,22 @@ fn[Node] resolve_node_frame_transition(
         None =>
           match layout_anim {
             Some(cfg) if cfg.duration_ms > 0.0 => Some(cfg.to_transition())
-            _ => None
+            _ => parent_children_move(live)
           }
       }
     }
+  }
+}
+
+///|
+/// How a parent asks its children to move this time (see `children_move`).
+fn[Node] parent_children_move(
+  live : HostNode[Node],
+) -> @UiHostCore.AnimTransition? {
+  match live.parent {
+    // The host shows and hides the indicator itself.
+    Some(p) if live.kind != RefreshControl => p.children_move
+    _ => None
   }
 }
 
@@ -1808,6 +1820,7 @@ fn[Node] apply_rounded_frames_direct(
           let has_any_tx_source = live.has_layout_transition_prop ||
             layout_anim is Some(_) ||
             engine.pending_tx_anim is Some(_) ||
+            parent_children_move(live) is Some(_) ||
             (match live.committed_visuals {
               Some(vis) => vis.transition_layout
               None => false

@@ -59,6 +59,9 @@ pub struct HostNode[Node] {
   mut last_reported_layout : @Taffy.Rect?
   mut scroll_offset_x : Double
   mut scroll_offset_y : Double
+  mut scroll_echo : Array[(Double, Double)]?
+  mut closing_token : Int32
+  mut children_move : @UiHostCore.AnimTransition?
   mut last_scroll_size : (Double, Double)?
   mut last_popover_size : (Double, Double)?
   mut pan_recognizer : @UiHostCore.PanRecognizer?

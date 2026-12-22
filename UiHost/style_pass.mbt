@@ -214,6 +214,20 @@ fn[Node] exit_targets(
     }
 
     visit(live)
+    if live.kind == Popover && out.is_empty() {
+      // Nothing in it says how it leaves: it fades, as system popovers do.
+      for c in live.children {
+        if !(c.kind == Popover || c.fixed_root || c.portal_boundary) {
+          out.push(
+            (
+              c,
+              Fade,
+              Some(@UiHostCore.anim_timing(duration_ms=120.0, easing=EaseOut)),
+            ),
+          )
+        }
+      }
+    }
   }
   out
 }

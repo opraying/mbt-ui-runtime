@@ -35,11 +35,12 @@ pub struct HostMotionOps[Node] {
   animate_visuals : (Node, @FabricStyle.NodeVisuals, @FabricStyle.NodeVisuals, @FabricStyle.VisualPatch, @UiHostCore.AnimTransition) -> Unit
   animate_presence_enter : (Node, @UiHostCore.PresenceEffect, @UiHostCore.AnimTransition) -> Unit
   retire_node : (Node, @UiHostCore.PresenceEffect, @UiHostCore.AnimTransition, () -> Unit) -> Bool
+  animate_presence_exit : (Node, @UiHostCore.PresenceEffect, @UiHostCore.AnimTransition, () -> Unit) -> Bool
   presentation_frame : (Node) -> @Taffy.Rect?
   cancel_node : (Node) -> Unit
   sync_keyframe_animation : (Node, String?) -> Unit
 }
-pub fn[Node] HostMotionOps::make(animate_frame~ : (Node, @Taffy.Rect, @Taffy.Rect, @UiHostCore.AnimTransition) -> Unit, animate_visuals~ : (Node, @FabricStyle.NodeVisuals, @FabricStyle.NodeVisuals, @FabricStyle.VisualPatch, @UiHostCore.AnimTransition) -> Unit, animate_presence_enter? : (Node, @UiHostCore.PresenceEffect, @UiHostCore.AnimTransition) -> Unit, retire_node? : (Node, @UiHostCore.PresenceEffect, @UiHostCore.AnimTransition, () -> Unit) -> Bool, presentation_frame? : (Node) -> @Taffy.Rect?, cancel_node? : (Node) -> Unit, sync_keyframe_animation? : (Node, String?) -> Unit) -> Self[Node]
+pub fn[Node] HostMotionOps::make(animate_frame~ : (Node, @Taffy.Rect, @Taffy.Rect, @UiHostCore.AnimTransition) -> Unit, animate_visuals~ : (Node, @FabricStyle.NodeVisuals, @FabricStyle.NodeVisuals, @FabricStyle.VisualPatch, @UiHostCore.AnimTransition) -> Unit, animate_presence_enter? : (Node, @UiHostCore.PresenceEffect, @UiHostCore.AnimTransition) -> Unit, retire_node? : (Node, @UiHostCore.PresenceEffect, @UiHostCore.AnimTransition, () -> Unit) -> Bool, animate_presence_exit? : (Node, @UiHostCore.PresenceEffect, @UiHostCore.AnimTransition, () -> Unit) -> Bool, presentation_frame? : (Node) -> @Taffy.Rect?, cancel_node? : (Node) -> Unit, sync_keyframe_animation? : (Node, String?) -> Unit) -> Self[Node]
 
 pub struct HostOps[Node] {
   root_node : () -> Node

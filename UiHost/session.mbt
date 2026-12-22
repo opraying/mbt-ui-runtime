@@ -28,6 +28,13 @@ pub struct HostNode[Node] {
   mut last_reported_layout : @Taffy.Rect?
   mut scroll_offset_x : Double
   mut scroll_offset_y : Double
+  /// The offsets the host reported last. The app writing one of them back is an
+  /// echo, not a scroll it asks for.
+  mut scroll_echo : Array[(Double, Double)]?
+  /// A closed popover whose exit still plays (0 = none).
+  mut closing_token : Int32
+  /// How the frames of the children move in the next layout.
+  mut children_move : @UiHostCore.AnimTransition?
   mut last_scroll_size : (Double, Double)?
   priv mut last_scroll_inner_w : Double
   priv mut last_scroll_inner_h : Double
@@ -371,6 +378,11 @@ pub struct UiHostSession[Node] {
   priv batch_nodes_patched : Ref[Int32]
   priv mut batch_depth : Int32
   priv mut in_end_batch : Bool
+  priv mut closing_serial : Int32
+  /// Nodes with a `children_move` for the next layout.
+  priv moving_lists : Array[HostNode[Node]]
+  /// Content of popovers that open again; it enters after the commit.
+  priv entering_nodes : Array[HostNode[Node]]
   priv mut needs_followup_flush : Bool
   priv mut host_dirty : Bool
   priv anim_registry : @UiHostCore.AnimRegistry
@@ -602,6 +614,9 @@ fn[Node] UiHostSession::new_internal(
     last_reported_layout: None,
     scroll_offset_x: 0.0,
     scroll_offset_y: 0.0,
+    scroll_echo: None,
+    closing_token: 0,
+    children_move: None,
     last_scroll_size: None,
     last_scroll_inner_w: -1.0,
     last_scroll_inner_h: -1.0,
@@ -725,6 +740,9 @@ fn[Node] UiHostSession::new_internal(
     batch_nodes_patched: Ref(0),
     batch_depth: 0,
     in_end_batch: false,
+    closing_serial: 0,
+    moving_lists: [],
+    entering_nodes: [],
     needs_followup_flush: false,
     host_dirty: false,
     anim_registry,
@@ -2033,6 +2051,7 @@ fn[Node] UiHostSession::ensure_node_listener(
         Scroll(x, y) => {
           live.scroll_offset_x = x
           live.scroll_offset_y = y
+          note_scroll_report(live, x, y)
           match self.layout_driver {
             Some(d) => (d.apply_sticky_headers)(live)
             None => ()
@@ -2054,7 +2073,15 @@ fn[Node] UiHostSession::ensure_node_listener(
           }
           emit_to(live, Scroll(x, y))
         }
-        Custom(name, args) => emit_to(live, Custom(name, args))
+        Custom(name, args) => {
+          if name == "scroll_end" && live.scroll_echo is Some(_) {
+            // Done: only where it stopped is still an echo.
+            live.scroll_echo = Some([
+              (live.scroll_offset_x, live.scroll_offset_y),
+            ])
+          }
+          emit_to(live, Custom(name, args))
+        }
       }
       (self.on_after_input)()
       self.ev_input_start_us.val = None
@@ -2202,6 +2229,12 @@ fn[Node] UiHostSession::run_single_commit_pass(
   }
   let layout_ran = self.current_layout_passes() != prev_passes
   let t_lay1 = if layout_ran { (self.now_us)() } else { t_sty1 }
+  if layout_ran && !self.moving_lists.is_empty() {
+    for list in self.moving_lists {
+      list.children_move = None
+    }
+    self.moving_lists.clear()
+  }
   self.dispatch_layout_reports()
   let sd_patched = match self.style_driver {
     Some(sd) => {
@@ -2220,6 +2253,9 @@ fn[Node] UiHostSession::run_single_commit_pass(
   if do_commit &&
     (patched > 0 || created > 0 || layout_ran || z_dirty || had_host_dirty) {
     (self.host.commit)()
+  }
+  if !self.entering_nodes.is_empty() {
+    self.play_reopen_enters()
   }
   if !self.after_flush_hooks.is_empty() {
     for entry in self.after_flush_hooks.copy() {
@@ -2480,6 +2516,9 @@ pub fn[Node] UiHostSession::create_host_node(
     last_reported_layout: None,
     scroll_offset_x: 0.0,
     scroll_offset_y: 0.0,
+    scroll_echo: None,
+    closing_token: 0,
+    children_move: None,
     last_scroll_size: None,
     last_scroll_inner_w: -1.0,
     last_scroll_inner_h: -1.0,
@@ -2842,6 +2881,140 @@ fn[Node] UiHostSession::flush_retiring_children(
       }
     }
     None => ()
+  }
+}
+
+///|
+/// The refresh row takes this long to open or close.
+const REFRESH_ROW_MS : Double = 220.0
+
+///|
+/// Something closes but stays mounted: `targets` leave the way removed nodes do,
+/// and the host gets `last` when they are gone. Returns whether an exit plays.
+fn[Node] UiHostSession::leave_in_place(
+  self : UiHostSession[Node],
+  live : HostNode[Node],
+  targets : Array[
+    (HostNode[Node], @UiHostCore.PresenceEffect, @UiHostCore.AnimTransition?),
+  ],
+  last : @UiHostCore.HostProp,
+) -> Bool {
+  guard live.host_view_alive &&
+    self.display_mode_val == Visible &&
+    !self.reduce_motion_val &&
+    self.host.motion is Some(m) else {
+    return false
+  }
+  self.closing_serial += 1
+  let token = self.closing_serial
+  let left = Ref(0)
+  let host = self.host
+  let finish = fn() {
+    left.val -= 1
+    guard left.val == 0 && live.closing_token == token && !live.disposed else {
+      return
+    }
+    live.closing_token = 0
+    (host.set_prop)(live.node, last)
+    for t in targets {
+      if !t.0.disposed {
+        (m.cancel_node)(t.0.node)
+      }
+    }
+  }
+  for t in targets {
+    let (node, fx, tr) = t
+    let tr = tr.unwrap_or(
+      @UiHostCore.anim_timing(duration_ms=140.0, easing=EaseOut),
+    )
+    if (m.animate_presence_exit)(node.node, fx, tr, finish) {
+      left.val += 1
+    }
+  }
+  if left.val == 0 {
+    return false
+  }
+  live.closing_token = token
+  true
+}
+
+///|
+fn[Node] UiHostSession::close_popover(
+  self : UiHostSession[Node],
+  live : HostNode[Node],
+) -> Bool {
+  guard self.leave_in_place(live, exit_targets(live), Open(false)) else {
+    return false
+  }
+  // Give the keyboard and pointer back now; only the picture stays.
+  (self.host.set_prop)(live.node, CustomProp("closing", Bool(true)))
+  true
+}
+
+///|
+/// The refresh indicator comes and goes. Returns whether the host has to wait
+/// for it to leave.
+fn[Node] UiHostSession::toggle_refresh(
+  self : UiHostSession[Node],
+  live : HostNode[Node],
+  on : Bool,
+) -> Bool {
+  let fade = @UiHostCore.anim_timing(duration_ms=REFRESH_ROW_MS, easing=EaseOut)
+  if live.parent is Some(list) {
+    // Its row opens and closes; what is under it moves along.
+    list.children_move = Some(fade)
+    self.moving_lists.push(list)
+  }
+  if !on {
+    return self.leave_in_place(live, [(live, Fade, Some(fade))], Checked(false))
+  }
+  if self.host.motion is Some(m) && !self.reduce_motion_val {
+    if live.closing_token != 0 {
+      live.closing_token = 0
+      (m.cancel_node)(live.node)
+    }
+    (m.animate_presence_enter)(live.node, Fade, fade)
+  }
+  false
+}
+
+///|
+/// Open one that was on screen before (or is still leaving): its content enters
+/// again. The first time the first layout does it.
+fn[Node] UiHostSession::reopen_popover(
+  self : UiHostSession[Node],
+  live : HostNode[Node],
+  was_open : Bool,
+) -> Unit {
+  guard self.host.motion is Some(m) else { return }
+  if live.closing_token != 0 {
+    live.closing_token = 0
+    for t in exit_targets(live) {
+      (m.cancel_node)(t.0.node)
+    }
+  }
+  if !was_open && !self.reduce_motion_val {
+    for t in exit_targets(live) {
+      if t.0.last_frame is Some(_) {
+        self.entering_nodes.push(t.0)
+      }
+    }
+  }
+}
+
+///|
+fn[Node] UiHostSession::play_reopen_enters(self : UiHostSession[Node]) -> Unit {
+  guard self.host.motion is Some(m) else { return }
+  let nodes = self.entering_nodes.copy()
+  self.entering_nodes.clear()
+  for node in nodes {
+    if !node.disposed && node_enter_spec(node) is Some((fx, tr)) {
+      (m.animate_presence_enter)(
+        node.node,
+        fx,
+        tr.unwrap_or(@UiHostCore.anim_timing(duration_ms=200.0, easing=EaseOut)),
+      )
+    }
   }
 }
 
@@ -3341,6 +3514,45 @@ fn is_mutable_native_prop(kind : @UiHostCore.NativeKind, key : String) -> Bool {
 }
 
 ///|
+/// How many reported offsets count as echoes. While a scroll runs the app may
+/// answer a few reports late.
+const SCROLL_ECHOES : Int32 = 8
+
+///|
+fn[Node] note_scroll_report(
+  live : HostNode[Node],
+  x : Double,
+  y : Double,
+) -> Unit {
+  let seen = match live.scroll_echo {
+    Some(seen) => seen
+    None => {
+      let seen = []
+      live.scroll_echo = Some(seen)
+      seen
+    }
+  }
+  if seen.length() >= SCROLL_ECHOES {
+    ignore(seen.remove(0))
+  }
+  seen.push((x, y))
+}
+
+///|
+/// Whether `prop` only repeats an offset the host reported.
+fn[Node] is_scroll_echo(
+  live : HostNode[Node],
+  prop : @UiHostCore.HostProp,
+) -> Bool {
+  guard live.scroll_echo is Some(seen) else { return false }
+  match prop {
+    ScrollOffsetX(x) => seen.iter().any(fn(p) { (p.0 - x).abs() < 0.01 })
+    ScrollOffsetY(y) => seen.iter().any(fn(p) { (p.1 - y).abs() < 0.01 })
+    _ => false
+  }
+}
+
+///|
 pub fn[Node] UiHostSession::set_prop_on_node(
   self : UiHostSession[Node],
   live : HostNode[Node],
@@ -3351,6 +3563,13 @@ pub fn[Node] UiHostSession::set_prop_on_node(
     live.props.get(key) == Some(prop) {
     return
   }
+  if is_scroll_echo(live, prop) {
+    // Writing it back would pull a running scroll to where it was.
+    live.props[key] = prop
+    return
+  }
+  let was_open = live.props.get("open") is Some(Open(true))
+  let was_on = live.props.get("checked") is Some(Checked(true))
   self.batch_nodes_patched.val += 1
   if is_legacy_style_prop_key(key) && !live.props.contains(key) {
     live.legacy_style_prop_count += 1
@@ -3512,6 +3731,7 @@ pub fn[Node] UiHostSession::set_prop_on_node(
       ScrollOffsetY(y) => live.scroll_offset_y = y
       _ => ()
     }
+    live.scroll_echo = None
     if live.kind == Scroll && live.host_view_alive {
       (self.host.set_scroll_offset)(
         live.node,
@@ -3530,7 +3750,22 @@ pub fn[Node] UiHostSession::set_prop_on_node(
       (ck == "theme_scope" || ck.has_prefix("__motion"))
     _ => false
   }
-  if live.host_view_alive && !is_style_only_meta {
+  let host_waits = match (live.kind, prop) {
+    (Popover, Open(true)) => {
+      self.reopen_popover(live, was_open)
+      false
+    }
+    (Popover, Open(false)) =>
+      live.closing_token != 0 || (was_open && self.close_popover(live))
+    (RefreshControl, Checked(on)) =>
+      if on != was_on {
+        self.toggle_refresh(live, on)
+      } else {
+        live.closing_token != 0
+      }
+    _ => false
+  }
+  if live.host_view_alive && !is_style_only_meta && !host_waits {
     (self.host.set_prop)(live.node, prop)
     match live.kind {
       Custom(name) =>

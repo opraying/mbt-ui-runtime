@@ -27,6 +27,14 @@ pub struct HostMotionOps[Node] {
     @UiHostCore.AnimTransition,
     () -> Unit,
   ) -> Bool
+  /// Like `retire_node`, for a node that stays (an overlay that is closed, not
+  /// removed). The end state holds until `cancel_node`.
+  animate_presence_exit : (
+    Node,
+    @UiHostCore.PresenceEffect,
+    @UiHostCore.AnimTransition,
+    () -> Unit,
+  ) -> Bool
   presentation_frame : (Node) -> @Taffy.Rect?
   cancel_node : (Node) -> Unit
   sync_keyframe_animation : (Node, String?) -> Unit
@@ -54,6 +62,12 @@ pub fn[Node] HostMotionOps::make(
     @UiHostCore.AnimTransition,
     () -> Unit,
   ) -> Bool,
+  animate_presence_exit? : (
+    Node,
+    @UiHostCore.PresenceEffect,
+    @UiHostCore.AnimTransition,
+    () -> Unit,
+  ) -> Bool,
   presentation_frame? : (Node) -> @Taffy.Rect?,
   cancel_node? : (Node) -> Unit,
   sync_keyframe_animation? : (Node, String?) -> Unit,
@@ -65,6 +79,14 @@ pub fn[Node] HostMotionOps::make(
       ()
     }),
     retire_node: retire_node.unwrap_or(fn(_n, _fx, _tr, _done) { false }),
+    animate_presence_exit: animate_presence_exit.unwrap_or(fn(
+      _n,
+      _fx,
+      _tr,
+      _done,
+    ) {
+      false
+    }),
     presentation_frame: presentation_frame.unwrap_or(fn(_n) { None }),
     cancel_node: cancel_node.unwrap_or(fn(_n) { () }),
     sync_keyframe_animation: sync_keyframe_animation.unwrap_or(fn(_n, _anim) {
