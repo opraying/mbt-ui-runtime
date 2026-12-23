@@ -348,3 +348,25 @@ test "text without an own or inherited colour keeps the platform default in both
   assert_eq(fg_dark.r(), 245)
   session.dispose()
 }
+
+///|
+test "audit_layout_tree: what hangs over an edge on purpose is no issue" {
+  let mock = @HostTesting.MockNativeHost::new(
+    viewport_w=200.0,
+    viewport_h=100.0,
+  )
+  let session = @UiHost.UiHostSession::new(mock.host_ops())
+  let outer = session.create_node(VStack)
+  session.set_class(outer, "relative w-[100px] h-[50px]")
+  let dot = session.create_node(VStack)
+  session.set_class(dot, "absolute -right-1 -top-1 w-3 h-3")
+  session.insert_before(outer, dot)
+  session.insert_before(session.root_id(), outer)
+  session.flush()
+  assert_eq(session.audit_layout_tree().out_of_bounds_count, 0)
+  // Too far by a mistake of the layout still is one.
+  session.set_class(dot, "absolute left-[95px] top-0 w-3 h-3")
+  session.flush()
+  assert_eq(session.audit_layout_tree().out_of_bounds_count, 1)
+  session.dispose()
+}
