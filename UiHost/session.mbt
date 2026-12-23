@@ -379,8 +379,9 @@ pub struct UiHostSession[Node] {
   priv pending_dialogs : Array[HostNode[Node]]
   /// Open dialogs, outermost first, each with what had the focus before it.
   priv dialog_focus : Array[(HostNode[Node], HostNode[Node]?)]
-  /// Node whose `reveal` turned on in the current batch.
-  priv mut pending_reveal : HostNode[Node]?
+  /// Nodes whose `reveal` turned on in the current batch: a row here and one in
+  /// another list may both come into view.
+  priv pending_reveals : Array[HostNode[Node]]
   priv mark_needs_layout : (() -> Unit)?
   priv active_pan_owner : Ref[HostNode[Node]?]
   priv active_pressed : Ref[HostNode[Node]?]
@@ -751,7 +752,7 @@ fn[Node] UiHostSession::new_internal(
     pending_autofocus: None,
     pending_dialogs: [],
     dialog_focus: [],
-    pending_reveal: None,
+    pending_reveals: [],
     mark_needs_layout,
     active_pan_owner: Ref(None),
     active_pressed: Ref(None),
@@ -2358,12 +2359,19 @@ fn[Node] UiHostSession::finish_outer_batch(
       ignore(self.run_host_effect_on_live("native_focus", Some(live), ""))
     }
   }
-  if do_commit && self.pending_reveal is Some(live) {
-    self.pending_reveal = None
-    if !live.disposed && live.parent is Some(_) {
-      ignore(
-        self.run_host_effect_on_live("scroll_into_view", Some(live), "nearest"),
-      )
+  if do_commit && !self.pending_reveals.is_empty() {
+    let reveals = self.pending_reveals.copy()
+    self.pending_reveals.clear()
+    for live in reveals {
+      if !live.disposed && live.parent is Some(_) {
+        ignore(
+          self.run_host_effect_on_live(
+            "scroll_into_view",
+            Some(live),
+            "nearest",
+          ),
+        )
+      }
     }
   }
 }
@@ -3658,7 +3666,7 @@ pub fn[Node] UiHostSession::set_prop_on_node(
     self.start_elapsing(live, ms)
   }
   if key == "custom:reveal" && prop is CustomProp(_, Bool(true)) {
-    self.pending_reveal = Some(live)
+    self.pending_reveals.push(live)
   }
   if key == "custom:autofocus" && prop is CustomProp(_, Bool(true)) {
     self.pending_autofocus = Some(live)
