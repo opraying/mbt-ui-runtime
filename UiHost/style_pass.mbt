@@ -106,7 +106,7 @@ fn starting_class_effect(cls : String) -> @UiHostCore.PresenceEffect? {
     Some(s) => Some(Grow(scale=s))
     None =>
       if dx != 0.0 || dy != 0.0 {
-        Some(Slide(dx~, dy~))
+        Some(if fade { Slide(dx~, dy~) } else { Shift(dx~, dy~) })
       } else if fade {
         Some(Fade)
       } else {
