@@ -723,6 +723,7 @@ fn[Node] UiHostSession::new_internal(
     None => None
   }
   let anim_registry = @UiHostCore.AnimRegistry::new()
+  anim_registry.set_reduce_motion(initial_reduce_motion)
   let session : UiHostSession[Node] = {
     host,
     style_driver,
@@ -915,6 +916,7 @@ fn[Node] UiHostSession::wire_device_hub(
     hub.on_accessibility(fn(acc) {
       if self.reduce_motion_val != acc.reduce_motion {
         self.reduce_motion_val = acc.reduce_motion
+        self.anim_registry.set_reduce_motion(acc.reduce_motion)
         match self.style_driver {
           Some(sd) => (sd.set_reduce_motion)(acc.reduce_motion)
           None => ()
@@ -1967,8 +1969,12 @@ fn[Node] UiHostSession::ensure_node_listener(
             self.deliver_hover(live, entered, fn(n, e) { emit_to(n, e) })
           }
         Focus(is_focused) => {
+          // It had the focus already and only shows it from now on.
+          let told = is_focused && live.focused && !live.focus_visible
           self.note_focus(live, is_focused)
-          emit_to(live, Focus(is_focused))
+          if !told {
+            emit_to(live, Focus(is_focused))
+          }
         }
         Refresh => emit_to(live, Refresh)
         PointerDown(x, y, t) =>
@@ -2077,6 +2083,10 @@ fn[Node] UiHostSession::ensure_node_listener(
           }
           emit_to(live, Scroll(x, y))
           self.repeat_pan(live)
+        }
+        Custom(_, _) as quiet if quiet.is_quiet_focus() => {
+          self.note_focus(live, true, visible=false)
+          emit_to(live, Focus(true))
         }
         Custom(name, args) => {
           if name == "scroll_end" && live.scroll_echo is Some(_) {
@@ -4404,6 +4414,7 @@ pub fn[Node] UiHostSession::set_reduce_motion(
 ) -> Unit {
   if self.reduce_motion_val != reduce {
     self.reduce_motion_val = reduce
+    self.anim_registry.set_reduce_motion(reduce)
     match self.style_driver {
       Some(sd) => (sd.set_reduce_motion)(reduce)
       None => ()
@@ -4558,7 +4569,11 @@ pub fn[Node] UiHostSession::run_host_effect_on_live(
           } else {
             "false"
           }
-          if res != "false" {
+          // The host may have told already, and whether it shows.
+          let told = live.focused &&
+            self.active_focused.val is Some(cur) &&
+            cur.id == live.id
+          if res != "false" && !told {
             self.note_focus(live, true)
           }
           res
@@ -4627,6 +4642,7 @@ fn[Node] UiHostSession::note_focus(
   self : UiHostSession[Node],
   live : HostNode[Node],
   is_focused : Bool,
+  visible~ : Bool = true,
 ) -> Unit {
   let focus_mask = @Tailwind.TW_STATE_FOCUSED |
     @Tailwind.TW_STATE_FOCUS_VISIBLE |
@@ -4648,9 +4664,9 @@ fn[Node] UiHostSession::note_focus(
         }
       _ => ()
     }
-    if !live.focused || !live.focus_visible {
+    if !live.focused || live.focus_visible != visible {
       live.focused = true
-      live.focus_visible = true
+      live.focus_visible = visible
       changed = true
     }
     self.active_focused.val = Some(live)
@@ -4705,13 +4721,21 @@ fn[Node] UiHostSession::emit_custom_view_event(
   } else {
     // What it tells goes straight to the listener, except for the keyboard:
     // the session styles by it.
-    if ev is Focus(on) &&
+    let quiet = ev.is_quiet_focus()
+    let on = if ev is Focus(on) {
+      Some(on)
+    } else if quiet {
+      Some(true)
+    } else {
+      None
+    }
+    if on is Some(on) &&
       !self.disposed.val &&
       self.get_node(id) is Some(live) &&
       !live.disposed {
-      self.note_focus(live, on)
+      self.note_focus(live, on, visible=!quiet)
     }
-    self.emit_node_event(id, ev)
+    self.emit_node_event(id, if quiet { Focus(true) } else { ev })
   }
 }
 

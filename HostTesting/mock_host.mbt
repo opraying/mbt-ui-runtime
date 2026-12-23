@@ -1437,18 +1437,27 @@ pub fn MockNativeHost::hover(
 }
 
 ///|
-/// Simulate native focus (`true`) or blur (`false`) on `node_id`.
+/// Simulate native focus (`true`) or blur (`false`) on `node_id`; with
+/// `visible=false` as after a press, not by a key.
 pub fn MockNativeHost::focus(
   self : MockNativeHost,
   node_id : Int32,
   focused : Bool,
+  visible~ : Bool = true,
 ) -> Unit {
   if focused {
     self.focused = Some(node_id)
   } else if self.focused == Some(node_id) {
     self.focused = None
   }
-  self.emit(node_id, Focus(focused))
+  self.emit(
+    node_id,
+    if focused && !visible {
+      @UiHostCore.HostEvent::quiet_focus()
+    } else {
+      Focus(focused)
+    },
+  )
 }
 
 ///|
