@@ -36,6 +36,10 @@ pub struct HostNode[Node] {
   /// How the frames of the children move in the next layout.
   mut children_move : @UiHostCore.AnimTransition?
   mut last_scroll_size : (Double, Double)?
+  /// How high the content is by itself; below zero until it was laid out.
+  priv mut scroll_natural_h : Double
+  /// Its height was asked for and nothing but the content says it.
+  priv mut scroll_hugs : Bool
   priv mut last_scroll_inner_w : Double
   priv mut last_scroll_inner_h : Double
   priv mut last_scroll_safe_insets : @UiHostCore.Insets?
@@ -631,6 +635,8 @@ fn[Node] UiHostSession::new_internal(
     closing_token: 0,
     children_move: None,
     last_scroll_size: None,
+    scroll_natural_h: -1.0,
+    scroll_hugs: false,
     last_scroll_inner_w: -1.0,
     last_scroll_inner_h: -1.0,
     last_scroll_safe_insets: None,
@@ -2578,6 +2584,8 @@ pub fn[Node] UiHostSession::create_host_node(
     closing_token: 0,
     children_move: None,
     last_scroll_size: None,
+    scroll_natural_h: -1.0,
+    scroll_hugs: false,
     last_scroll_inner_w: -1.0,
     last_scroll_inner_h: -1.0,
     last_scroll_safe_insets: None,

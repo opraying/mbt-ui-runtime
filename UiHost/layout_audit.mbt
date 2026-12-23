@@ -163,9 +163,14 @@ fn[Node] is_auditable_visible_leaf(
 /// Placed past an edge of its parent on purpose (`absolute -right-1`): a badge
 /// on a corner, a grip over a line.
 fn[Node] hangs_out(live : HostNode[Node]) -> Bool {
-  guard live.resolved_layout is Some({ position: Absolute, inset, .. }) else {
+  guard live.resolved_layout is Some({ position, inset, .. }) else {
     return false
   }
+  // `fixed` is placed in the window, whatever it lies in.
+  if position == Fixed {
+    return true
+  }
+  guard position == Absolute else { return false }
   [inset.left, inset.top, inset.right, inset.bottom].any(fn(d) {
     @Taffy.inset_length(d) is Some(v) && v < 0.0
   })

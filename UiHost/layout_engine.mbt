@@ -82,6 +82,8 @@ priv struct LayoutEngine[Node] {
   mut reduce_motion : Bool
   mut active_pan_id : Int32?
   matched_exits : Map[String, @Taffy.Rect]
+  /// Scroll views as high as their content whose content has another height now.
+  resized_scrolls : Array[HostNode[Node]]
   active_frame_anims : Map[Int32, FrameAnim[Node]]
   pending_layout_reports : Array[(HostNode[Node], @Taffy.Rect)]
   mut layout_pass_count : Int32
@@ -124,6 +126,7 @@ fn[Node] LayoutEngine::new(
     reduce_motion: false,
     active_pan_id: None,
     matched_exits: Map([]),
+    resized_scrolls: [],
     active_frame_anims: Map([]),
     pending_layout_reports: [],
     layout_pass_count: 0,
@@ -519,6 +522,8 @@ fn[Node] detach_layout_node(
   live.last_scroll_inner_h = -1.0
   live.last_scroll_safe_insets = None
   live.last_scroll_scale = 0.0
+  live.scroll_natural_h = -1.0
+  live.scroll_hugs = false
   live.last_popover_size = None
   if live.fixed_root {
     engine.fixed_roots.remove(live.id)
@@ -790,9 +795,32 @@ fn[Node] build_layout_style(
     need_copy = true
   }
   if need_copy {
-    { ..base_style, padding, position, inset, }
+    scroll_can_shrink(live, { ..base_style, padding, position, inset, })
   } else {
     base_style
+  }
+}
+
+///|
+/// The least size of a scroll view is none unless one is given, whatever it
+/// holds: next to something else in a column it gives way and scrolls.
+fn[Node] scroll_can_shrink(
+  live : HostNode[Node],
+  style : @Taffy.LayoutStyle,
+) -> @Taffy.LayoutStyle {
+  guard live.kind == Scroll else { return style }
+  {
+    ..style,
+    min_width: if style.min_width == Auto {
+      Length(0.0)
+    } else {
+      style.min_width
+    },
+    min_height: if style.min_height == Auto {
+      Length(0.0)
+    } else {
+      style.min_height
+    },
   }
 }
 
@@ -1128,6 +1156,7 @@ fn[Node] measure_live_node(
   known_or_styled_w : Double?,
   known_or_styled_h : Double?,
   bypass_cache~ : Bool = false,
+  learn~ : Bool = false,
 ) -> @Taffy.LayoutOutput {
   match live.kind {
     Spacer => {
@@ -1175,12 +1204,16 @@ fn[Node] measure_live_node(
         Some(v) => v
         None =>
           match parent_h {
-            Some(v) => v
-            None =>
-              match max_h {
-                Some(mh) => mh
-                None => pad_h
+            Some(v) if max_h is None && !scrolls_sideways(live) => v
+            // As high as what is in it, up to `max-h`. That is known from the
+            // pass before; `settle_scroll_heights` asks for another when it
+            // was not, or has changed.
+            _ => {
+              if learn {
+                live.scroll_hugs = true
               }
+              live.scroll_natural_h.max(pad_h)
+            }
           }
       }
       @Taffy.LayoutOutput::new(
@@ -1436,8 +1469,19 @@ fn[Node] make_measure_fn(
       }
       Some(live) =>
         measure_live_node(
-          host, live, parent_w, parent_h, min_w, max_w, min_h, max_h, pad_w, pad_h,
-          known_or_styled_w, known_or_styled_h,
+          host,
+          live,
+          parent_w,
+          parent_h,
+          min_w,
+          max_w,
+          min_h,
+          max_h,
+          pad_w,
+          pad_h,
+          known_or_styled_w,
+          known_or_styled_h,
+          learn=true,
         )
     }
   }
@@ -2108,6 +2152,63 @@ fn[Node] subtree_has_open_popover(live : HostNode[Node]) -> Bool {
 }
 
 ///|
+fn[Node] scrolls_sideways(live : HostNode[Node]) -> Bool {
+  match live.props.get("horizontal") {
+    Some(Horizontal(on)) if on => true
+    _ =>
+      match live.resolved_layout {
+        Some(rl) => rl.flex_direction == Row || rl.flex_direction == RowReverse
+        None => false
+      }
+  }
+}
+
+///|
+/// Remembers how high the content of a scroll view is by itself.
+fn[Node] note_scroll_height(
+  engine : LayoutEngine[Node],
+  live : HostNode[Node],
+  height : Double,
+) -> Unit {
+  if (height - live.scroll_natural_h).abs() < 0.01 {
+    return
+  }
+  live.scroll_natural_h = height
+  if live.scroll_hugs {
+    engine.resized_scrolls.push(live)
+  }
+}
+
+///|
+/// Lays out again while a scroll view that is as high as its content was given
+/// another height than the content turned out to have. Such views are leaves for
+/// the tree around them, so it cannot know by itself.
+fn[Node] settle_scroll_heights(
+  host : @HostDriverCore.HostOps[Node],
+  engine : LayoutEngine[Node],
+  root_live : HostNode[Node],
+) -> Bool {
+  let mut moving = false
+  // One pass a level: a scroll view in a scroll view needs two.
+  for _ in 0..<4 {
+    if engine.resized_scrolls.is_empty() {
+      break
+    }
+    for live in engine.resized_scrolls {
+      if !live.disposed && live.layout_id is Some(lid) {
+        engine.tree.mark_dirty(lid)
+        mark_node_layout_dirty(live)
+        engine.needs_layout = true
+      }
+    }
+    engine.resized_scrolls.clear()
+    moving = run_layout_pass(host, engine, root_live) || moving
+  }
+  engine.resized_scrolls.clear()
+  moving
+}
+
+///|
 fn[Node] layout_scroll_subpass(
   host : @HostDriverCore.HostOps[Node],
   engine : LayoutEngine[Node],
@@ -2135,15 +2236,7 @@ fn[Node] layout_scroll_subpass(
   match live.sub_layout_id {
     None => ()
     Some(sub_lid) => {
-      let horizontal = match live.props.get("horizontal") {
-        Some(Horizontal(true)) => true
-        _ =>
-          match live.resolved_layout {
-            Some(rl) =>
-              rl.flex_direction == Row || rl.flex_direction == RowReverse
-            None => false
-          }
-      }
+      let horizontal = scrolls_sideways(live)
       let use_safe = live.props.get("titlebar_safe_area")
         is Some(TitlebarSafeArea(true))
       let dep_axis_same = if horizontal {
@@ -2159,6 +2252,7 @@ fn[Node] layout_scroll_subpass(
         !sub_stale &&
         !had_desc_dirty &&
         live.last_scroll_size is Some(_) &&
+        !(live.scroll_hugs && live.scroll_natural_h < 0.0) &&
         safe_ok &&
         !subtree_has_open_popover(live) {
         live.last_scroll_inner_w = inner_w
@@ -2239,6 +2333,17 @@ fn[Node] layout_scroll_subpass(
         margin: @Taffy.Edges::zero(),
         position: Relative,
       }
+      if horizontal && live.scroll_hugs {
+        // What it holds is laid out as high as the view; how high it would be
+        // by itself takes a look of its own.
+        engine.tree.set_style(sub_lid, { ..doc_style, height: Auto, })
+        let natural = engine.tree.compute_layout_with_measure(
+          sub_lid,
+          { width: MaxContent, height: MaxContent, },
+          measure_fn,
+        )
+        note_scroll_height(engine, live, natural.height)
+      }
       engine.tree.set_style(sub_lid, doc_style)
       let avail : @Taffy.SizeSpace = if horizontal {
         { width: MaxContent, height: Definite(inner_h), }
@@ -2277,6 +2382,9 @@ fn[Node] layout_scroll_subpass(
         },
       )
       let doc_h = sanitize_frame_size(inner_h.max(sub_box.height))
+      if !horizontal {
+        note_scroll_height(engine, live, sub_raw.height)
+      }
       live.last_scroll_inner_w = inner_w
       live.last_scroll_inner_h = inner_h
       live.last_scroll_scale = scale
@@ -3197,7 +3305,7 @@ fn[Node] readonly_layout_style_for(
         need_copy = true
       }
       let final_style = if need_copy {
-        { ..base_style, padding, position, inset, }
+        scroll_can_shrink(live, { ..base_style, padding, position, inset, })
       } else {
         base_style
       }
@@ -4165,14 +4273,16 @@ fn[Node] make_taffy_layout_driver(
       apply_scroll_sticky_headers(host, live, eng.last_scale)
     },
     run_relayout: fn(root_live) {
-      run_layout_pass(host, eng, root_live, force=true)
+      let moving = run_layout_pass(host, eng, root_live, force=true)
+      settle_scroll_heights(host, eng, root_live) || moving
     },
     sync_and_layout: fn(root_live) {
       if eng.children_dirty {
         eng.children_dirty = false
         sync_all_layout_children(eng, root_live)
       }
-      run_layout_pass(host, eng, root_live)
+      let moving = run_layout_pass(host, eng, root_live)
+      settle_scroll_heights(host, eng, root_live) || moving
     },
     drain_layout_reports: fn() {
       if eng.pending_layout_reports.is_empty() {
