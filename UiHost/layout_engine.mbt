@@ -794,34 +794,30 @@ fn[Node] build_layout_style(
     position = Absolute
     need_copy = true
   }
+  let min_height : @Taffy.Dimension = if !parent_is_row &&
+    keeps_its_lines(live, base_style) {
+    need_copy = true
+    Auto
+  } else {
+    base_style.min_height
+  }
   if need_copy {
-    scroll_can_shrink(live, { ..base_style, padding, position, inset, })
+    { ..base_style, padding, position, inset, min_height, }
   } else {
     base_style
   }
 }
 
 ///|
-/// The least size of a scroll view is none unless one is given, whatever it
-/// holds: next to something else in a column it gives way and scrolls.
-fn[Node] scroll_can_shrink(
+/// Whether text has no least height of its own. In a column that is too short it
+/// keeps its lines then, as in a browser, and what can give way does.
+fn[Node] keeps_its_lines(
   live : HostNode[Node],
   style : @Taffy.LayoutStyle,
-) -> @Taffy.LayoutStyle {
-  guard live.kind == Scroll else { return style }
-  {
-    ..style,
-    min_width: if style.min_width == Auto {
-      Length(0.0)
-    } else {
-      style.min_width
-    },
-    min_height: if style.min_height == Auto {
-      Length(0.0)
-    } else {
-      style.min_height
-    },
-  }
+) -> Bool {
+  live.kind is (Label | Paragraph | Heading(_)) &&
+  style.flex_shrink > 0.0 &&
+  style.min_height == Length(0.0)
 }
 
 ///|
@@ -3304,8 +3300,15 @@ fn[Node] readonly_layout_style_for(
         position = Absolute
         need_copy = true
       }
+      let min_height : @Taffy.Dimension = if !parent_is_row &&
+        keeps_its_lines(live, base_style) {
+        need_copy = true
+        Auto
+      } else {
+        base_style.min_height
+      }
       let final_style = if need_copy {
-        scroll_can_shrink(live, { ..base_style, padding, position, inset, })
+        { ..base_style, padding, position, inset, min_height, }
       } else {
         base_style
       }

@@ -1967,70 +1967,7 @@ fn[Node] UiHostSession::ensure_node_listener(
             self.deliver_hover(live, entered, fn(n, e) { emit_to(n, e) })
           }
         Focus(is_focused) => {
-          let focus_mask = @Tailwind.TW_STATE_FOCUSED |
-            @Tailwind.TW_STATE_FOCUS_VISIBLE |
-            @Tailwind.TW_STATE_FOCUS_WITHIN
-          let mut changed = false
-          let mut prev_node : HostNode[Node]? = None
-          let mut prev_needs_restyle = false
-          if is_focused {
-            match self.active_focused.val {
-              Some(prev) if prev.id != live.id =>
-                if prev.focused || prev.focus_visible {
-                  prev.focused = false
-                  prev.focus_visible = false
-                  changed = true
-                  prev_node = Some(prev)
-                  if (prev.tracked_states & focus_mask) != 0U {
-                    prev_needs_restyle = true
-                  }
-                }
-              _ => ()
-            }
-            if !live.focused || !live.focus_visible {
-              live.focused = true
-              live.focus_visible = true
-              changed = true
-            }
-            self.active_focused.val = Some(live)
-          } else {
-            if live.focused || live.focus_visible {
-              live.focused = false
-              live.focus_visible = false
-              changed = true
-            }
-            match self.active_focused.val {
-              Some(cur) if cur.id == live.id => self.active_focused.val = None
-              _ => ()
-            }
-          }
-          let has_fw = self.has_focus_within_tracked()
-          if changed &&
-            (
-              prev_needs_restyle ||
-              (live.tracked_states & focus_mask) != 0U ||
-              has_fw
-            ) {
-            if has_fw || prev_needs_restyle {
-              match prev_node {
-                Some(prev) => {
-                  mark_node_style_dirty(prev)
-                  if has_fw {
-                    mark_ancestors_style_dirty(prev)
-                  }
-                }
-                None => ()
-              }
-              mark_node_style_dirty(live)
-              if has_fw {
-                mark_ancestors_style_dirty(live)
-              }
-              self.run_dirty_style_and_commit()
-            } else {
-              mark_node_style_dirty(live)
-              self.restyle_node_and_commit(live)
-            }
-          }
+          self.note_focus(live, is_focused)
           emit_to(live, Focus(is_focused))
         }
         Refresh => emit_to(live, Refresh)
@@ -4622,53 +4559,7 @@ pub fn[Node] UiHostSession::run_host_effect_on_live(
             "false"
           }
           if res != "false" {
-            let focus_mask = @Tailwind.TW_STATE_FOCUSED |
-              @Tailwind.TW_STATE_FOCUS_VISIBLE |
-              @Tailwind.TW_STATE_FOCUS_WITHIN
-            let mut changed = false
-            let mut needs_restyle = false
-            let mut prev_node : HostNode[Node]? = None
-            match self.active_focused.val {
-              Some(prev) if prev.id != live.id =>
-                if prev.focused || prev.focus_visible {
-                  prev.focused = false
-                  prev.focus_visible = false
-                  changed = true
-                  prev_node = Some(prev)
-                  if (prev.tracked_states & focus_mask) != 0U {
-                    needs_restyle = true
-                  }
-                }
-              _ => ()
-            }
-            if !live.focused || !live.focus_visible {
-              live.focused = true
-              live.focus_visible = true
-              changed = true
-            }
-            self.active_focused.val = Some(live)
-            let has_fw = self.has_focus_within_tracked()
-            if changed &&
-              (
-                needs_restyle ||
-                (live.tracked_states & focus_mask) != 0U ||
-                has_fw
-              ) {
-              match prev_node {
-                Some(prev) => {
-                  mark_node_style_dirty(prev)
-                  if has_fw {
-                    mark_ancestors_style_dirty(prev)
-                  }
-                }
-                None => ()
-              }
-              mark_node_style_dirty(live)
-              if has_fw {
-                mark_ancestors_style_dirty(live)
-              }
-              self.run_dirty_style_and_commit()
-            }
+            self.note_focus(live, true)
           }
           res
         }
@@ -4730,6 +4621,76 @@ pub fn[Node] UiHostSession::run_host_effect_on_live(
 }
 
 ///|
+/// `live` got the keyboard or lost it: remember it, and draw what `focus:` and
+/// `focus-within:` ask for, on it, on the one before and on what is around them.
+fn[Node] UiHostSession::note_focus(
+  self : UiHostSession[Node],
+  live : HostNode[Node],
+  is_focused : Bool,
+) -> Unit {
+  let focus_mask = @Tailwind.TW_STATE_FOCUSED |
+    @Tailwind.TW_STATE_FOCUS_VISIBLE |
+    @Tailwind.TW_STATE_FOCUS_WITHIN
+  let mut changed = false
+  let mut prev_node : HostNode[Node]? = None
+  let mut prev_needs_restyle = false
+  if is_focused {
+    match self.active_focused.val {
+      Some(prev) if prev.id != live.id =>
+        if prev.focused || prev.focus_visible {
+          prev.focused = false
+          prev.focus_visible = false
+          changed = true
+          prev_node = Some(prev)
+          if (prev.tracked_states & focus_mask) != 0U {
+            prev_needs_restyle = true
+          }
+        }
+      _ => ()
+    }
+    if !live.focused || !live.focus_visible {
+      live.focused = true
+      live.focus_visible = true
+      changed = true
+    }
+    self.active_focused.val = Some(live)
+  } else {
+    if live.focused || live.focus_visible {
+      live.focused = false
+      live.focus_visible = false
+      changed = true
+    }
+    match self.active_focused.val {
+      Some(cur) if cur.id == live.id => self.active_focused.val = None
+      _ => ()
+    }
+  }
+  let has_fw = self.has_focus_within_tracked()
+  if changed &&
+    (prev_needs_restyle || (live.tracked_states & focus_mask) != 0U || has_fw) {
+    if has_fw || prev_needs_restyle {
+      match prev_node {
+        Some(prev) => {
+          mark_node_style_dirty(prev)
+          if has_fw {
+            mark_ancestors_style_dirty(prev)
+          }
+        }
+        None => ()
+      }
+      mark_node_style_dirty(live)
+      if has_fw {
+        mark_ancestors_style_dirty(live)
+      }
+      self.run_dirty_style_and_commit()
+    } else {
+      mark_node_style_dirty(live)
+      self.restyle_node_and_commit(live)
+    }
+  }
+}
+
+///|
 /// The emitter a custom view's `HostCustomViewSpec.attach` receives: forwards
 /// `ev` to the node's listeners and global sinks, except the reserved
 /// `setSize` request (`HostEvent::intrinsic_size_changed()`), which
@@ -4742,6 +4703,14 @@ fn[Node] UiHostSession::emit_custom_view_event(
   if ev.is_intrinsic_size_changed() {
     self.invalidate_intrinsic_size(id)
   } else {
+    // What it tells goes straight to the listener, except for the keyboard:
+    // the session styles by it.
+    if ev is Focus(on) &&
+      !self.disposed.val &&
+      self.get_node(id) is Some(live) &&
+      !live.disposed {
+      self.note_focus(live, on)
+    }
     self.emit_node_event(id, ev)
   }
 }
