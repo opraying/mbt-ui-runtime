@@ -1400,7 +1400,8 @@ fn[Node] node_state_mask(
     "open" =>
       mask = mask | @Tailwind.TW_STATE_OPEN | @Tailwind.TW_STATE_EXPANDED
     "indeterminate" => mask = mask | @Tailwind.TW_STATE_INDETERMINATE
-    "invalid" => mask = mask | @Tailwind.TW_STATE_INVALID
+    "invalid" =>
+      mask = mask | @Tailwind.TW_STATE_INVALID | @Tailwind.TW_STATE_ARIA_INVALID
     _ => ()
   }
   if !window_active {
