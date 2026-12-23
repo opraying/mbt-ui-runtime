@@ -2036,26 +2036,27 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
     is_server~,
   )
   wire_runtime(initial_rt)
-  if owns_session && !effective_auto_flush {
-    dyn_graph.set_schedule_hook(
-      Some(fn() {
-        if disposed.val {
-          return
-        }
-        patches_dirty.val = true
-        if in_send_depth.val > 0 || flushing.val {
-          return
-        }
-        match effective_schedule_flush {
-          Some(sched) =>
-            if !scheduled.val {
-              scheduled.val = true
-              sched(scheduled_flush)
-            }
-          None => ()
-        }
-      }),
-    )
+  // Other windows of the app may be drawn from the same graph.
+  let stop_schedule : () -> Unit = if owns_session && !effective_auto_flush {
+    dyn_graph.on_schedule(fn() {
+      if disposed.val {
+        return
+      }
+      patches_dirty.val = true
+      if in_send_depth.val > 0 || flushing.val {
+        return
+      }
+      match effective_schedule_flush {
+        Some(sched) =>
+          if !scheduled.val {
+            scheduled.val = true
+            sched(scheduled_flush)
+          }
+        None => ()
+      }
+    })
+  } else {
+    fn() { () }
   }
   let initial_tree = @Ui.MountedTree::mount(comp, props, initial_rt)
   let tree_box : Ref[@Ui.MountedTree[Model, Msg]] = Ref(initial_tree)
@@ -2135,9 +2136,7 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
         }
         None => ()
       }
-      if owns_session && !effective_auto_flush {
-        dyn_graph.set_schedule_hook(None)
-      }
+      stop_schedule()
       match live_tree_ref.val {
         Some(lt) => {
           lt.dispose()
