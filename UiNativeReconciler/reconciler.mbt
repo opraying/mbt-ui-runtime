@@ -1436,9 +1436,12 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
       names : ArrayView[String],
       payload : @Ui.DomEventPayload,
     ) -> Unit {
-      for name in names {
-        ignore(lt.dispatch_event(live, name, payload))
-      }
+      // What the handlers of one event change is shown once.
+      dyn_graph.batch(fn() {
+        for name in names {
+          ignore(lt.dispatch_event(live, name, payload))
+        }
+      })
       if payload.copied_text() is Some(text) {
         ignore(session.run_host_effect("copy_clipboard", text))
       }
@@ -1513,24 +1516,26 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
         let double = session.event_clicks() == 2
         // Not listened for here (a cell with only `dblclick`, a button that does
         // nothing itself): the nearest one around that does, as on the web.
-        let mut at = live
-        while true {
-          let payload = with_modifiers("")
-          let clicked = lt.dispatch_event(at, "click", payload)
-          if payload.copied_text() is Some(text) {
-            ignore(session.run_host_effect("copy_clipboard", text))
+        dyn_graph.batch(fn() {
+          let mut at = live
+          while true {
+            let payload = with_modifiers("")
+            let clicked = lt.dispatch_event(at, "click", payload)
+            if payload.copied_text() is Some(text) {
+              ignore(session.run_host_effect("copy_clipboard", text))
+            }
+            let pressed = lt.dispatch_event(at, "press", with_modifiers(""))
+            if clicked || pressed || at.kind == Popover {
+              break
+            }
+            guard at.parent is Some(up) &&
+              !up.disposed &&
+              !(up.props.get("disabled") is Some(Disabled(true))) else {
+              break
+            }
+            at = up
           }
-          let pressed = lt.dispatch_event(at, "press", with_modifiers(""))
-          if clicked || pressed || at.kind == Popover {
-            break
-          }
-          guard at.parent is Some(up) &&
-            !up.disposed &&
-            !(up.props.get("disabled") is Some(Disabled(true))) else {
-            break
-          }
-          at = up
-        }
+        })
         if double && !live.disposed {
           dispatch_any(["dblclick"], with_modifiers(""))
         }
@@ -1543,17 +1548,19 @@ fn[Node, Props, Model, Msg] mount_into_session_impl(
         let direct_name = if is_focused { "focus" } else { "blur" }
         let bubble_name = if is_focused { "focusin" } else { "focusout" }
         let payload = @Ui.DomEventPayload::make(checked=is_focused)
-        let handled_direct = lt.dispatch_event(live, direct_name, payload)
-        if !handled_direct {
-          ignore(lt.dispatch_event(live, bubble_name, payload))
-        }
-        let mut cur = live.parent
-        while cur is Some(parent) {
-          if !parent.disposed {
-            ignore(lt.dispatch_event(parent, bubble_name, payload))
+        dyn_graph.batch(fn() {
+          let handled_direct = lt.dispatch_event(live, direct_name, payload)
+          if !handled_direct {
+            ignore(lt.dispatch_event(live, bubble_name, payload))
           }
-          cur = parent.parent
-        }
+          let mut cur = live.parent
+          while cur is Some(parent) {
+            if !parent.disposed {
+              ignore(lt.dispatch_event(parent, bubble_name, payload))
+            }
+            cur = parent.parent
+          }
+        })
       }
       Refresh => dispatch_any(["refresh"], @Ui.DomEventPayload::make())
       Dismiss => dispatch_any(["dismiss"], @Ui.DomEventPayload::make())

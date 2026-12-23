@@ -287,10 +287,10 @@ test "Visual-only fast path (bind_opacity, bind_translate_x, bind_scale, hover) 
   prof.reset()
   host.reset_counters()
 
-  // Drive 60 frames of continuous opacity, translate_x, scale, and visual-only bind_class updates
+  // Drive 120 frames of continuous opacity, translate_x, scale, and visual-only bind_class updates
   // via the zero-VDOM reactive fast path (no root.flush / VDOM reconcile needed)
-  for frame in 1..<=60 {
-    let t = frame.to_double() / 60.0
+  for frame in 1..<=120 {
+    let t = frame.to_double() / 120.0
     g.batch(fn() {
       ignore(op_sig.set(1.0 - 0.75 * t))
       ignore(tx_sig.set(120.0 * t))
