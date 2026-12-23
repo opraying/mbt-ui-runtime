@@ -1527,7 +1527,7 @@ fn[Node] resolve_single_styled_node(
   let resolved = node_engine.resolve(
     class_str=live.class_name,
     base_patch?,
-    inherited=node_inherited,
+    inherited=with_ink(live, node_engine, node_inherited),
     states=own_states,
     position=pos_mask,
     group_states?,
@@ -1908,7 +1908,7 @@ fn[Node] resolve_style_subtree(
       has_rich ||
       !live.last_rich_resolved.is_empty()
     let apply_inherited_label = !self_styled &&
-      has_inherited_text &&
+      (has_inherited_text || follows_text_color(live)) &&
       shows_text_looks(live)
     if !self_styled && !apply_inherited_label {
       live.last_node_inherited = None
@@ -2072,7 +2072,7 @@ fn[Node] run_targeted_style_pass(
     has_rich ||
     !live.last_rich_resolved.is_empty()
   let apply_inherited_label = !self_styled &&
-    inherited_has_text_overrides(node_inherited) &&
+    (inherited_has_text_overrides(node_inherited) || follows_text_color(live)) &&
     shows_text_looks(live)
   if !self_styled && !apply_inherited_label {
     return false

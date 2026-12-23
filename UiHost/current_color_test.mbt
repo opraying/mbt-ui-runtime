@@ -38,5 +38,23 @@ test "current_color: a drawing takes the colour of the text around it" {
   // Another drawing comes in the same colour.
   session.set_raw_prop(icon, "batch", square(9.0))
   assert_eq(shown[shown.length() - 1], (0.0, 0.0, 1.0))
+  // With no colour around it, it is dark on light and light on dark.
+  session.set_class(button, "")
+  session.flush()
+  assert_true(shown[shown.length() - 1].0 < 0.3)
+  session.set_dark_mode(true)
+  session.flush()
+  assert_true(shown[shown.length() - 1].0 > 0.7)
+  // So it does in a box with other styles, and with styles of its own.
+  session.set_class(button, "p-2 bg-surface")
+  session.set_class(icon, "shrink-0")
+  session.flush()
+  assert_true(shown[shown.length() - 1].0 > 0.7)
+  // Hosts paint after a flush; a pass that only restyles is one as well.
+  let paints = Ref(0)
+  ignore(session.add_after_flush_hook(fn() { paints.val += 1 }))
+  session.set_dark_mode(false)
+  assert_eq(paints.val, 1)
+  assert_true(shown[shown.length() - 1].0 < 0.3)
   session.dispose()
 }

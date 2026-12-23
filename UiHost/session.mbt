@@ -444,6 +444,7 @@ pub struct UiHostSession[Node] {
   ]
   priv before_flush_hooks : Array[(Int32, () -> Unit)]
   priv after_flush_hooks : Array[(Int32, () -> Unit)]
+  priv mut in_after_flush_hooks : Bool
   priv mut next_hook_id : Int32
   priv dispose_hooks : Array[() -> Unit]
   priv disposed : Ref[Bool]
@@ -793,6 +794,7 @@ fn[Node] UiHostSession::new_internal(
     op_prefix_handlers: [],
     before_flush_hooks: [],
     after_flush_hooks: [],
+    in_after_flush_hooks: false,
     next_hook_id: 1,
     dispose_hooks: [],
     disposed: Ref(false),
@@ -1316,6 +1318,9 @@ pub fn[Node] UiHostSession::advance_frame_ms(
   }
   self.dispatch_layout_reports()
   (self.host.commit)()
+  if patched_count > 0 || layout_ran {
+    self.run_after_flush_hooks()
+  }
   let t_com1 = (self.now_us)()
   self.in_advance_frame.val = false
   self.frame_profiler.record(
@@ -1634,6 +1639,9 @@ fn[Node] UiHostSession::run_dirty_style_and_commit(
   }
   self.dispatch_layout_reports()
   (self.host.commit)()
+  if patched > 0 || layout_ran {
+    self.run_after_flush_hooks()
+  }
   let t_com1 = (self.now_us)()
   self.frame_profiler.record(
     input_us=inp_us,
@@ -1656,6 +1664,22 @@ pub fn[Node] UiHostSession::restyle_and_commit(
   }
   self.mark_full_style_dirty_if_styled()
   self.run_dirty_style_and_commit()
+}
+
+///|
+/// Also after a pass that only restyled: it may have changed what a view draws
+/// (`current_color`), and hosts draw in these hooks.
+fn[Node] UiHostSession::run_after_flush_hooks(
+  self : UiHostSession[Node],
+) -> Unit {
+  if self.in_after_flush_hooks || self.after_flush_hooks.is_empty() {
+    return
+  }
+  self.in_after_flush_hooks = true
+  for entry in self.after_flush_hooks.copy() {
+    (entry.1)()
+  }
+  self.in_after_flush_hooks = false
 }
 
 ///|
@@ -1708,9 +1732,12 @@ fn[Node] UiHostSession::restyle_node_and_commit(
   }
   self.dispatch_layout_reports()
   (self.host.commit)()
-  let t_com1 = (self.now_us)()
   let patched = (sd.patches_applied)()
   (sd.reset_patches_applied)()
+  if patched > 0 || layout_ran {
+    self.run_after_flush_hooks()
+  }
+  let t_com1 = (self.now_us)()
   self.frame_profiler.record(
     input_us=inp_us,
     style_us=elapsed_us(t_sty0, t_sty1),
@@ -2292,11 +2319,7 @@ fn[Node] UiHostSession::run_single_commit_pass(
   if !self.entering_nodes.is_empty() {
     self.play_reopen_enters()
   }
-  if !self.after_flush_hooks.is_empty() {
-    for entry in self.after_flush_hooks.copy() {
-      (entry.1)()
-    }
-  }
+  self.run_after_flush_hooks()
   let t_com1 = (self.now_us)()
   if self.in_advance_frame.val {
     self.adv_reconcile_us.val += rec_us
